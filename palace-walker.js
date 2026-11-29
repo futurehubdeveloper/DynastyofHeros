@@ -5,6 +5,25 @@ const PalaceWalker = (() => {
   const degrees = Math.PI / 180;
   const models = new Map();
 
+  // Reassemble each leg in its rest pose before skinning it. The costume
+  // cutouts overlap at the greave and sandal, so rotating them as separate
+  // objects draws a second heel underneath the moving foot.
+  function legMesh(side, parts, atlas) {
+    const pieces=['Thigh','Shin','Foot'].map(part=>parts[side+part]);
+    const x=Math.min(...pieces.map(p=>p[4])), y=Math.min(...pieces.map(p=>p[5]));
+    const tile=document.createElement('canvas');
+    tile.width=Math.max(...pieces.map(p=>p[4]+p[2]))-x;
+    tile.height=Math.max(...pieces.map(p=>p[5]+p[3]))-y;
+    const ctx=tile.getContext('2d',{willReadFrequently:true});
+    for(const [sx,sy,w,h,ox,oy] of pieces) ctx.drawImage(atlas,sx,sy,w,h,ox-x,oy-y,w,h);
+    return {tile,x,y};
+  }
+
+  function smoothBand(y, center, radius) {
+    const t=Math.max(0,Math.min(1,(y-center+radius)/(2*radius)));
+    return t*t*(3-2*t);
+  }
+
   function build(id, rig, atlas) {
     const segments = [];
     const [width, height] = rig.size;
@@ -14,14 +33,24 @@ const PalaceWalker = (() => {
     };
     // Sample the silhouette at several heights and close the ends. The
     // ring depth gives the shoulders, face and limbs a three-dimensional profile.
-    for (const [name, [sx,sy,w,h,ox,oy]] of Object.entries(rig.parts)) {
-      const tile = document.createElement('canvas');
-      tile.width=w; tile.height=h;
-      const ctx=tile.getContext('2d', {willReadFrequently:true});
-      ctx.drawImage(atlas,sx,sy,w,h,0,0,w,h);
-      const texture=ctx.getImageData(0,0,w,h);
+    for (const [name, part] of Object.entries(rig.parts)) {
+      const leg=/^(near|far)(Thigh|Shin|Foot)$/.exec(name);
+      const side=leg && rig.parts[leg[1]+'Shin'] ? leg[1] : null;
+      if(side && leg[2]!=='Thigh') continue;
+      let [sx,sy,w,h,ox,oy]=part;
+      let tile;
+      if(side){
+        const merged=legMesh(side,rig.parts,atlas);
+        tile=merged.tile;
+        sx=0; sy=0; w=tile.width; h=tile.height; ox=merged.x; oy=merged.y;
+      }else{
+        tile=document.createElement('canvas');
+        tile.width=w; tile.height=h;
+        tile.getContext('2d',{willReadFrequently:true}).drawImage(atlas,sx,sy,w,h,0,0,w,h);
+      }
+      const texture=tile.getContext('2d').getImageData(0,0,w,h);
       const pixels=new Uint32Array(texture.data.buffer);
-      const vertices=[], indices=[];
+      const vertices=[], indices=[], weights=[];
       const thickness=name==='weapon' ? .52 : name==='body' ? .50 : .75;
       let previous=-1;
       for (let y=0; y<h; y=Math.min(h, y+Math.min(4,Math.max(1,h-1-y)))) {
@@ -33,6 +62,11 @@ const PalaceWalker = (() => {
         if(right<left) continue;
         const mid=(left+right)/2, radius=Math.max(.65,(right-left)/2);
         const row=vertices.length/5;
+        if(side){
+          const knee=rig.joints[side+'Shin'][1], ankle=rig.joints[side+'Foot'][1];
+          const calf=ankle-knee;
+          weights.push(smoothBand(y+oy,knee,calf*.24)+smoothBand(y+oy,ankle,calf*.15));
+        }
         for(let i=0;i<sides;i++){
           const theta=2*Math.PI*i/sides;
           const x=mid+radius*Math.cos(theta);
@@ -51,7 +85,8 @@ const PalaceWalker = (() => {
       }
       for(let i=1;previous>=0 && i<sides-1;i++) indices.push(previous,previous+i,previous+i+1);
       segments.push({name,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),
-        projected:new Float32Array(vertices.length),pixels,w,h,sx,sy});
+        projected:new Float32Array(vertices.length),pixels,w,h,sx,sy,side,weights,
+        texture:side ? tile : null});
     }
     const joints={};
     for(const [name,xy] of Object.entries(rig.joints)) joints[name]=[...xy,depth[name]??32];
@@ -71,17 +106,30 @@ const PalaceWalker = (() => {
     }
     return out;
   }
-  // Contact, compression, toe-off, heel recovery, high knee, next contact.
-  // Angles are relative to the parent. Positive shin flexion folds the heel back.
+  // Phase, thigh rotation, knee flexion and ankle rotation in degrees.
+  // The ankle is local to the shin: after toe-off the whole boot pitches
+  // forward with the calf, then unrolls to meet the floor at contact.
   const strides=[
-    [0,-41,16,14], [.15,-15,34,-2], [.34,32,20,-20], [.48,46,50,-19],
-    [.61,1,102,-12], [.76,-53,86,-4], [.89,-58,38,10], [1,-41,16,14]
+    [0,-24,18,-3], [.12,-17,25,-8], [.26,0,13,-12], [.38,16,13,-5],
+    [.48,24,29,6], [.58,13,51,8], [.68,-6,60,5], [.78,-26,54,-1],
+    [.89,-32,33,-7], [1,-24,18,-3]
   ];
   function legPose(phase){
-    const i=strides.findIndex(row=>row[0]>phase);
-    const a=strides[Math.max(0,i-1)], b=strides[i<0?strides.length-1:i];
-    const t=(phase-a[0])/(b[0]-a[0]||1);
-    return a.slice(1).map((n,j)=>(n+(b[j+1]-n)*t)*degrees);
+    const end=strides.findIndex(row=>row[0]>phase);
+    const a=strides[end-1], b=strides[end], span=b[0]-a[0];
+    const t=(phase-a[0])/span, t2=t*t, t3=t*t2;
+    const previous=end===1 ? strides.at(-2) : strides[end-2];
+    const next=end===strides.length-1 ? strides[1] : strides[end+1];
+    const previousSpan=(a[0]-previous[0]+1)%1, nextSpan=(next[0]-b[0]+1)%1;
+    // Monotone cubic tangents ease through toe-off without overshooting a joint limit.
+    const tangent=(l,r)=>l*r>0 ? 2*l*r/(l+r) : 0;
+    return [1,2,3].map(j=>{
+      const slope=(b[j]-a[j])/span;
+      const entry=tangent((a[j]-previous[j])/previousSpan,slope);
+      const exit=tangent(slope,(next[j]-b[j])/nextSpan);
+      return ((2*t3-3*t2+1)*a[j]+(t3-2*t2+t)*span*entry
+        +(-2*t3+3*t2)*b[j]+(t3-t2)*span*exit)*degrees;
+    });
   }
   function bones(j,pose,id) {
     const running=id==='palace-guard' || pose.action==='run';
@@ -93,12 +141,12 @@ const PalaceWalker = (() => {
     if(j.held) result.held=joint(body,j.held,-rate*.04);
     for (const side of ['far','near']) {
       const near=side==='near', offset=near?0:.5, sign=near?1:-1;
-      const [upper,bend,toe]=legPose((phase+offset)%1);
+      const [upper,bend,ankle]=legPose((phase+offset)%1);
       const crouch=pose.rise || 0;
       const thigh=side+'Thigh',shin=side+'Shin',foot=side+'Foot';
       result[thigh]=joint(hip,j[thigh],rate*upper-crouch*.92,0,rate*.09*sign);
       result[shin]=joint(result[thigh],j[shin],rate*bend+crouch*1.64);
-      result[foot]=joint(result[shin],j[foot],rate*(toe-upper-bend)-crouch*.72);
+      result[foot]=joint(result[shin],j[foot],rate*ankle-crouch*.72);
       const arm=side+'Upper',forearm=side+'Lower';
       if(!j[arm]) continue;
       const carry=id==='saw-speaking' && !near ? rate*.88 : 0;
@@ -159,16 +207,20 @@ const PalaceWalker = (() => {
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
     gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
-    const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+    function upload(source) {
+      const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
+      return tex;
+    }
+    const atlasTexture=upload(atlas);
     const pos=gl.getAttribLocation(program,'p'),uv=gl.getAttribLocation(program,'uv');
     gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(uv);
     const screen=gl.getUniformLocation(program,'screen'),origin=gl.getUniformLocation(program,'origin');
-    gl.uniform2f(gl.getUniformLocation(program,'textureSize'),atlas.naturalWidth,atlas.naturalHeight);
+    const textureSize=gl.getUniformLocation(program,'textureSize');
     const buffers=new WeakMap();
     return {draw(ctx,W,H,meshes){
       if(gl.isContextLost() || W>surface.width || H>surface.height)return false;
@@ -178,10 +230,12 @@ const PalaceWalker = (() => {
       for(const mesh of meshes){
         let pair=buffers.get(mesh);
         if(!pair){
-          pair=[gl.createBuffer(),gl.createBuffer()];buffers.set(mesh,pair);
+          pair=[gl.createBuffer(),gl.createBuffer(),mesh.texture ? upload(mesh.texture) : atlasTexture];buffers.set(mesh,pair);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pair[1]);
           gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
         }
+        gl.bindTexture(gl.TEXTURE_2D,pair[2]);
+        gl.uniform2f(textureSize,mesh.texture ? mesh.w : atlas.naturalWidth,mesh.texture ? mesh.h : atlas.naturalHeight);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pair[1]);gl.bindBuffer(gl.ARRAY_BUFFER,pair[0]);
         gl.bufferData(gl.ARRAY_BUFFER,mesh.projected,gl.DYNAMIC_DRAW);
         gl.vertexAttribPointer(pos,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,20,12);
@@ -205,8 +259,19 @@ const PalaceWalker = (() => {
       const transforms=bones(model.joints,pose,id);
       let lowest=-Infinity;
       for(const mesh of model.segments){
-        const m=transforms[mesh.name],v=mesh.vertices,p=mesh.projected;
+        let m=transforms[mesh.name];
+        const v=mesh.vertices,p=mesh.projected;
+        const leg=mesh.side && ['Thigh','Shin','Foot'].map(part=>transforms[mesh.side+part]);
+        const blended=leg && new Float64Array(12);
         for(let i=0;i<v.length;i+=5){
+          // Every point on a cross-section shares the same skin weights.
+          if(leg && i%(5*sides)===0){
+            const weight=mesh.weights[i/(5*sides)];
+            const section=weight<1 ? 0 : 1, mix=weight-section;
+            const a=leg[section],b=leg[section+1];
+            for(let n=0;n<12;n++) blended[n]=a[n]+(b[n]-a[n])*mix;
+            m=blended;
+          }
           const x=v[i],y=v[i+1],z=v[i+2];
           let px=m[0]*x+m[1]*y+m[2]*z+m[3];
           let py=m[4]*x+m[5]*y+m[6]*z+m[7];
@@ -230,11 +295,12 @@ const PalaceWalker = (() => {
           p[i+1]=ground+scale*(py-model.height);
           p[i+2]=pz;
           p[i+3]=v[i+3];p[i+4]=v[i+4];
-          if(mesh.name.endsWith('Foot')) lowest=Math.max(lowest,p[i+1]);
+          if(leg || mesh.name.endsWith('Foot')) lowest=Math.max(lowest,p[i+1]);
         }
       }
-      const air=Math.max(0,-Math.cos(4*Math.PI*(pose.cycles-.13)));
-      const dy=ground-lowest-pose.amount*air*model.height*scale*.043;
+      const running=id==='palace-guard' || pose.action==='run';
+      const air=running ? Math.max(0,Math.cos(4*Math.PI*(pose.cycles-.47)))**2 : 0;
+      const dy=ground-lowest-pose.amount*air*model.height*scale*.018;
       for(const mesh of model.segments){
         for(let i=1;i<mesh.projected.length;i+=5)mesh.projected[i]+=dy;
       }
