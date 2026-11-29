@@ -50,6 +50,9 @@ function inReach(unit, target, skill = false) {
 const moveRange = unit => unit.enemy ? 2 : 3;
 const skillCost = unit => Math.ceil(unit.maxMp * .15);
 
+const wellTile = {x: 8, y: 5};
+const wetTile = (x, y) => distance({x,y}, wellTile) === 1;
+
 class VillageBattle {
   constructor(random = Math.random) {
     this.random = random;
@@ -85,7 +88,7 @@ class VillageBattle {
       if (steps.length === limit) continue;
       for (const [dx, dy] of directions) {
         const nx = x + dx, ny = y + dy, key = squareKey(nx, ny);
-        if (!onBoard(nx, ny) || !canEnter(nx, ny) || paths.has(key) || this.at(nx, ny)) continue;
+        if ((nx === wellTile.x && ny === wellTile.y) || !onBoard(nx, ny) || !canEnter(nx, ny) || paths.has(key) || this.at(nx, ny)) continue;
         paths.set(key, [...steps, { x: nx, y: ny }]);
         queue.push([nx, ny]);
       }
@@ -101,14 +104,22 @@ class VillageBattle {
   }
   move(unit, x, y) {
     if (!this.canAct(unit) || unit.moved) return null;
-    const path = this.routes(unit, moveRange(unit)).get(squareKey(x, y));
+    let path = this.routes(unit, moveRange(unit)).get(squareKey(x, y));
     if (!path?.length) return null;
     const from = { x: unit.x, y: unit.y };
+    const slipIndex = path.findIndex(step => wetTile(step.x, step.y) && this.random() < 0.10);
+    const slipped = slipIndex >= 0;
+    if (slipped) {
+      path = path.slice(0, slipIndex + 1);
+      ({x, y} = path[slipIndex]);
+      unit.dazed = true;
+      unit.slipDaze = true;
+    }
     unit.facing = x === unit.x ? unit.facing : Math.sign(x - unit.x);
     Object.assign(unit, { x, y, moved: true });
     if (!unit.enemy && isGate(x,y)) unit.escaped = true;
     this.checkResult();
-    return { from, path };
+    return { from, path, slipped };
   }
   strike(unit, target, skill = false) {
     if (!this.canAct(unit) || unit.acted || !standing(target) || unit.enemy === target.enemy || !inReach(unit, target, skill)) return null;
@@ -197,7 +208,7 @@ class VillageBattle {
   }
   startGuards() {
     if (this.result || this.phase !== 'family') return false;
-    this.family.forEach(hero=>{hero.dazed=false;});
+    this.family.forEach(hero=>{hero.dazed=!!hero.slipDaze; hero.slipDaze=false;});
     this.phase = 'guards';
     this.guards.forEach(u => { u.moved = false; u.acted = false; });
     return true;
@@ -205,7 +216,7 @@ class VillageBattle {
   nextRound() {
     if (this.result || this.phase !== 'guards') return;
     this.turn++;
-    this.guards.forEach(guard => { guard.dazed = false; });
+    this.guards.forEach(guard => { guard.dazed = !!guard.slipDaze; guard.slipDaze = false; });
     if (this.turn >= this.valorReady) this.family.forEach(ally => { ally.valor = false; });
     this.phase = 'family';
     this.family.forEach(u => { u.moved = false; u.acted = false; });

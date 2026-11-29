@@ -5,6 +5,14 @@ const art = 'assets/game/village/';
 const models = ['general','tint','pyae','guard','commander'];
 const portraitPath = unit => unit.model === 'commander' ? 'assets/portraits/royal-commander.webp' : art+unit.model+'.webp';
 const sprites = new Map();
+const wellImage = new Image();
+wellImage.onload = () => { if (battle) paint(); };
+wellImage.src = art + 'well.webp';
+const renderScale = 2;
+field.width = 1200 * renderScale;
+field.height = 675 * renderScale;
+ctx.scale(renderScale, renderScale);
+ctx.imageSmoothingQuality = 'high';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let statusFrame = 0;
 const fmt = n => n.toLocaleString('en-US');
@@ -127,6 +135,9 @@ function drawUnit(u) {
   if (img.complete && img.naturalWidth) {
     const w=h*img.naturalWidth/img.naturalHeight;
     ctx.save(); ctx.translate(p.x,p.y); ctx.scale(gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing,1);
+    if (visual?.kind === 'slip' && visual.unit === u) {
+      ctx.rotate(1.35 * Math.min(1, visual.t*5, (1-visual.t)*5));
+    }
     if (rotation) ctx.rotate(rotation);
     if(commandPose){
       const t=visual.t, shout=Math.sin(Math.PI*t);
@@ -151,6 +162,16 @@ function drawUnit(u) {
     }
     ctx.drawImage(img,-w/2,-h+2,w,h); ctx.restore();
   } else { ctx.fillStyle=color; ctx.fillRect(p.x-6,p.y-25,12,23); }
+  if(visual?.kind === 'slip' && visual.unit !== u && distance(u,visual.unit)<=3) {
+    ctx.save(); ctx.textAlign='center'; ctx.font='bold 16px Georgia';
+    ctx.lineWidth=3; ctx.strokeStyle='#432b26'; ctx.fillStyle='#fff1a8';
+    ctx.strokeText('?',p.x,p.y-h-5); ctx.fillText('?',p.x,p.y-h-5);
+    for(const dx of [-4,3]) {
+      ring({x:p.x+u.facing*5+dx,y:p.y-h*.69},3.3,4,'#382828','#fff',.8);
+      ring({x:p.x+u.facing*6+dx,y:p.y-h*.69},1,1.7,'#322620','#322620',.5);
+    }
+    ctx.restore();
+  }
   if(gateScene) return;
   drawStatus(u,p,h);
   const barWidth=30;
@@ -298,7 +319,7 @@ function drawActionName() {
   ctx.save();
   ctx.font='bold 21px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
   const width=ctx.measureText(name).width+26;
-  const x=Math.max(width/2+5,Math.min(field.width-width/2-5,p.x));
+  const x=Math.max(width/2+5,Math.min(1200-width/2-5,p.x));
   const y=Math.max(18,p.y-(caster.model==='commander'?99:89));
   ctx.fillStyle='#201b22ed';ctx.strokeStyle=tint;ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(x-width/2,y);ctx.lineTo(x-width/2+7,y-13);
@@ -326,11 +347,24 @@ function paint() {
     if(targets.includes(u)) {fill='#d750348f';edge='#ffe59c';width=3;}
     if(!busy && x===selected.x&&y===selected.y && standing(selected)) {edge='#d6fcff';width=3;}
     ctx.fillStyle=fill;ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.fill(tile);ctx.stroke(tile);
+    if(wetTile(x,y)) {
+      const p=project(x,y);
+      ring(p,23,8,'#815334','#80502dbb',1);
+      ring({x:p.x+3,y:p.y-1},17,5,'#a39368','#749a99c9',1);
+      ctx.fillStyle='#d5e1c1'; ctx.fillRect(p.x-6,p.y-2,9,1);
+    }
     if(gate) {const p=project(x,y);ctx.textAlign='center';ctx.fillStyle='#fff0b1';ctx.font='bold 23px Georgia';ctx.fillText('✦',p.x,p.y+6);}
     if(keyboard && cursor.x===x && cursor.y===y) {ctx.strokeStyle='white';ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.stroke(tile);ctx.setLineDash([]);}
   }
   const visible=battle.units.filter(u=>gateScene ? u.enemy || gateScene==='family' || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u));
-  visible.sort((a,b)=>actorPosition(a).y-actorPosition(b).y).forEach(drawUnit);
+  const well = project(wellTile.x,wellTile.y);
+  const drawWell = () => { if(wellImage.naturalWidth) ctx.drawImage(wellImage,well.x-26,well.y-62,52,65); };
+  let wellDrawn=false;
+  for(const u of visible.sort((a,b)=>actorPosition(a).y-actorPosition(b).y)) {
+    if(!wellDrawn && actorPosition(u).y>=well.y){drawWell();wellDrawn=true;}
+    drawUnit(u);
+  }
+  if(!wellDrawn) drawWell();
   impact();
   supportAnimation();
   drawActionName();
@@ -448,6 +482,13 @@ async function walk(u,x,y,session) {
   if(!movement) return false;
   const points=[movement.from,...movement.path];
   await tween({kind:'move',unit:u,points},Math.min(650,points.length*125),session);
+  if(movement.slipped && session===battle) {
+    for(const other of battle.units.filter(standing)) {
+      if(other !== u && distance(other,u)<=3) other.facing=Math.sign(project(u.x,u.y).x-project(other.x,other.y).x)||other.facing;
+    }
+    showStatus(u.name+' slipped by the well and is dazed!');
+    await tween({kind:'slip',unit:u},1000,session);
+  }
   return true;
 }
 async function hit(u,target,skill,session) {
@@ -488,7 +529,7 @@ async function activate(x,y,unit=battle.at(x,y)) {
     busy=true;display();await walk(selected,x,y,session);
     if(session!==battle) return;
 
-    showStatus(selected.name+(selected.escaped?' reached the village entrance.':' moved. Choose an action or another relative.'));
+    showStatus(selected.name+(selected.dazed?' slipped and is dazed.':selected.escaped?' reached the village entrance.':' moved. Choose an action or another relative.'));
     if(selected.escaped) selected=battle.family.find(standing) || selected;
     inspected=selected;mode=selected.moved?'attack':'move';
   } else {showStatus(mode==='move'?'Choose an unoccupied blue tile within three steps.':'Choose a guard highlighted in gold.');return;}
@@ -510,6 +551,7 @@ async function endTurn() {
     const dest=battle.guardDestination(guard);
     if(dest) await walk(guard,dest.x,dest.y,session);
     if(battle!==session) return;
+    if(guard.dazed) { notices.push(guard.name+" slipped by the well."); continue; }
     const support=guard===battle.commander ? battle.commanderAction() : null;
     if(support){
       notices.push(support.kind==='order'?'“FIGHT!” Battle Frenzy raised the soldiers to level '+support.targets[0].level+'.':'Commander used a potion on '+support.targets[0].name+' (+'+support.amount+' HP).');
@@ -657,7 +699,7 @@ function pick(event) {
   const bodies=battle.units.filter(standing).sort((a,b)=>project(b.x,b.y).y-project(a.x,a.y).y);
   const u=bodies.find(u=>{const p=project(u.x,u.y);return Math.abs(p.x-x)<18 && y<p.y+4 && y>p.y-56;});
   if(u) return {x:u.x,y:u.y,unit:u};
-  for(let ty=0;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) if(ctx.isPointInPath(tilePath(tx,ty),x,y)) return {x:tx,y:ty};
+  for(let ty=0;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) if(ctx.isPointInPath(tilePath(tx,ty),x*renderScale,y*renderScale)) return {x:tx,y:ty};
 }
 field.addEventListener('click',e=>{keyboard=false;const p=pick(e);if(p) activate(p.x,p.y,p.unit);});
 field.addEventListener('pointermove',e=>{
