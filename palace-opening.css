@@ -11,10 +11,8 @@
 .story-actor{position:absolute;transform:translate(-50%,-100%);width:max-content}
 .story-actor::before{content:'';position:absolute;left:10%;bottom:-1%;width:80%;height:8%;background:radial-gradient(ellipse,#251725a8 15%,transparent 72%);}
 .story-actor img{display:block;position:relative;height:100%;width:auto;transform:scaleX(var(--face));transform-origin:50% 98%}
-.story-actor.arriving{animation:palace-arrive 920ms ease-out both}
-.story-actor.arriving img{animation:palace-run 160ms ease-in-out 5 alternate}
-@keyframes palace-arrive{from{transform:translate(calc(-50% + 27cqw),calc(-100% - 9cqw)) scale(.76);opacity:0}15%{opacity:1}to{transform:translate(-50%,-100%) scale(1);opacity:1}}
-@keyframes palace-run{from{transform:scaleX(var(--face)) rotate(-4deg)}to{transform:translateY(-2%) scaleX(var(--face)) rotate(4deg)}}
+.story-actor canvas{position:absolute;left:-50%;top:-20%;width:200%;height:140%;transform:scaleX(var(--face));pointer-events:none}
+.story-actor.jointed>img{opacity:0}
 .quake{animation:palace-tremor 115ms linear 9 alternate}
 @keyframes palace-tremor{0%{transform:scale(1.02) translate(-.37%,.18%)}35%{transform:scale(1.02) translate(.25%,-.27%)}100%{transform:scale(1.02) translate(.44%,.19%)}}
 .story-paused *, .story-paused *::after{animation:none!important}
@@ -53,6 +51,7 @@
 @media(prefers-reduced-motion:no-preference){
  #palaceStory[data-beat="odd"] :is(#storyPassage,#storySpeech,#storyNarration){animation:palace-ink-odd .38s ease-out both}
  #palaceStory[data-beat="even"] :is(#storyPassage,#storySpeech,#storyNarration){animation:palace-ink-even .38s ease-out both}
+ #palaceStory[data-beat] #storyPassage{animation-duration:.2s}
  @keyframes palace-ink-odd{from{opacity:.05;transform:translateY(3px)}to{opacity:1;transform:none}}
  @keyframes palace-ink-even{from{opacity:.05;transform:translateY(3px)}to{opacity:1;transform:none}}
 }

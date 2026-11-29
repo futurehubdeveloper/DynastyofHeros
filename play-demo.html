@@ -252,16 +252,40 @@ function paths(unit){
  }
  return found;
 }
+// Both the playable grid and the scripted rooms advance actors along floor routes.
+// Stride count comes from projected travel divided by model height, including depth.
+function makePalaceRoute(start,path,project,pace=520){
+ let from=start,duration=0,cycles=0;
+ const segments=path.map(to=>{
+  const a=project(from),b=project(to);
+  const strides=Math.hypot(b.x-a.x,b.y-a.y)/(.63*(a.height+b.height)/2);
+  const ms=Math.max(95,strides*pace);
+  const segment={from,to,start:duration,ms,cycles,strides,facing:b.x>=a.x?1:-1};
+  duration+=ms;cycles+=strides;from=to;
+  return segment;
+ });
+ return {segments,duration};
+}
+function samplePalaceRoute(route,elapsed){
+ elapsed=Math.max(0,Math.min(elapsed,route.duration));
+ const leg=route.segments.find(part=>elapsed<part.start+part.ms)||route.segments.at(-1);
+ const t=Math.min(1,(elapsed-leg.start)/leg.ms),{from,to}=leg;
+ return {x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,facing:leg.facing,
+  motion:{cycles:leg.cycles+leg.strides*t,amount:Math.min(1,elapsed/80,(route.duration-elapsed)/100)}};
+}
 function walkUnits(entries,onArrival){
  if(!entries.length||reducedMotion.matches){onArrival();return}
- const session={entries,progress:0};
+ for(const entry of entries){
+  const kind=typeof entry.unit.id==='number'?'patrol':entry.unit.id==='escort2'?'escort':entry.unit.id;
+  entry.route=makePalaceRoute(entry.start,entry.path,tile=>({...point(tile.x,tile.y),height:modelHeight(kind,tile.x)}));
+ }
+ const session={entries,elapsed:0},start=performance.now();
+ const duration=Math.max(...entries.map(entry=>entry.route.duration));
  walks=session;
- const start=performance.now(),duration=Math.max(...entries.map(step=>step.path.length))*155;
  function frame(now){
   if(walks!==session) return;
-  // A frame timestamp can precede the input event that started this walk.
-  session.progress=Math.max(0,Math.min(1,(now-start)/duration));
-  if(session.progress===1){walks=null;onArrival();return}
+  session.elapsed=Math.max(0,now-start);
+  if(session.elapsed>=duration){walks=null;onArrival();return}
   render();
   requestAnimationFrame(frame);
  }
@@ -269,11 +293,7 @@ function walkUnits(entries,onArrival){
 }
 function walkingPose(unit){
  const entry=walks?.entries.find(entry=>entry.unit===unit);
- if(!entry) return unit;
- const step=walks.progress*entry.path.length, index=Math.floor(step);
- const from=index?entry.path[index-1]:entry.start,to=entry.path[index], t=step-index;
- return {x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t,
-  stride:Math.sin(step*2*Math.PI),facing:faceTile(from,to)};
+ return entry?samplePalaceRoute(entry.route,walks.elapsed):unit;
 }
 function atGate(x,y){return x===12&&y>=1&&y<=4}
 function setMode(next,repaint=true){
@@ -523,14 +543,13 @@ function drawDepartingFamily(){
   const tile=point(start.x,start.y);
   const feet=tile;
   const scale=1-.64*t;
-  const stride=Math.sin(t*10*Math.PI);
+  const cycles=Math.hypot(gate.x-feet.x,gate.y-feet.y)*t/(modelHeight(actor.id,start.x)*.63);
   ctx.save();
-  ctx.translate(feet.x+(gate.x-feet.x)*t,feet.y+(gate.y-feet.y)*t-Math.abs(stride)*5*scale);
+  ctx.translate(feet.x+(gate.x-feet.x)*t,feet.y+(gate.y-feet.y)*t);
   ctx.scale(scale,scale);
-  ctx.rotate(stride*.045);
   ctx.globalAlpha=Math.min(1,(1-t)/.12);
   ctx.translate(-feet.x,-feet.y);
-  drawActor({...actor,...start},false,true);
+  drawActor({...actor,...start,facing:1,motion:{cycles,amount:Math.min(1,t*16)}},false,true);
   ctx.restore();
  });
 }
@@ -607,8 +626,7 @@ function drawActor(unit,enemy=false,scene=false){
  const captured=scene&&ending?.captured===unit;
  const throwing=activeThrow?.unit===unit?activeThrow:null;
  ctx.save();
- ctx.translate(cx,cy-Math.abs(pose.stride||0)*3);
- if(pose.stride) ctx.rotate(pose.stride*.025);
+ ctx.translate(cx,cy);
  if(captured&&state==='ending'&&ending.shockStart!==undefined){
   const progress=Math.min(1,(performance.now()-ending.shockStart)/SHOCK_DURATION);
   const recoil=Math.sin(progress*Math.PI*6)*(1-progress);
@@ -616,19 +634,23 @@ function drawActor(unit,enemy=false,scene=false){
   ctx.rotate(.06*recoil);
  }
  ctx.scale(throwing?.facing||pose.facing||unit.facing||1,1);
- if(throwing){
-  const {progress}=throwing;
-  const lean=progress<THROW_RELEASE?-.17*Math.sin(Math.PI*progress/THROW_RELEASE):.25*Math.sin(Math.PI*(progress-THROW_RELEASE)/(1-THROW_RELEASE));
-  ctx.rotate(lean);
+ const modelMotion=throwing?{throwProgress:throwing.progress,onGrip:(x,y)=>{
+  if(throwing.progress<THROW_RELEASE){
+   throwing.release={x:cx+x*throwing.facing,y:cy+y};
+   drawStone(x,y);
+  }
+ }}:pose.motion;
+ const jointed=modelMotion&&!captured&&typeof PalaceMotion!=='undefined'&&PalaceMotion.draw(ctx,kind,height,modelMotion);
+ if(!jointed){
+  if(image?.complete&&image.naturalWidth){
+   const width=height*image.naturalWidth/image.naturalHeight;
+   ctx.drawImage(captured?graySprite(image):image,-width/2,-height,width,height);
+  }else{
+   ctx.fillStyle=captured?'#a2a2a2':enemy?'#e55055':'#a3cbdf';
+   ctx.fillRect(-12,-53,24,35);
+  }
+  if(throwing){ctx.scale(height/(kind==='kan'?73:96),height/(kind==='kan'?73:96));drawThrowingArm(kind,{progress:throwing.progress,facing:1});}
  }
- if(image?.complete&&image.naturalWidth){
-  const width=height*image.naturalWidth/image.naturalHeight;
-  ctx.drawImage(captured?graySprite(image):image,-width/2,-height,width,height);
- }else{
-  ctx.fillStyle=captured?'#a2a2a2':enemy?'#e55055':'#a3cbdf';
-  ctx.fillRect(-12,-53,24,35);
- }
- if(throwing){ctx.scale(height/(kind==='kan'?73:96),height/(kind==='kan'?73:96));drawThrowingArm(kind,{progress:throwing.progress,facing:1});}
  ctx.restore();
 
  if(captured){
@@ -709,9 +731,11 @@ function drawStoneEffect(){
  const from=point(unit.x,unit.y),to=point(target.x,target.y);
  const flight=Math.min(1,(progress-THROW_RELEASE)/.42);
  if(flight<1){
-  const x=from.x+facing*42+(to.x-from.x-facing*42)*flight;
+  const startX=activeThrow.release?.x ?? from.x+facing*42;
+  const x=startX+(to.x-startX)*flight;
   const handHeight=modelHeight(unit.id==='kan'?'kan':'escort',unit.x)*.57;
-  const y=from.y+(to.y-from.y)*flight-handHeight*(1-flight)-64*4*flight*(1-flight);
+  const startY=activeThrow.release?.y ?? from.y-handHeight;
+  const y=startY+(to.y-startY)*flight-64*4*flight*(1-flight);
   drawStone(x,y);
  }else{
   const impact=(progress-.84)/.16;
@@ -793,4 +817,4 @@ window.addEventListener('keydown',event=>{
   else restart();
  }
 });
-</script><script src="palace-opening.js" onerror="byId('palaceStory').hidden=true;byId('frame').classList.remove('story-active')"></script><site-footer></site-footer><script src="site-footer.js" defer></script></body></html>
+</script><script src="palace-motion.js"></script><script src="palace-opening.js" onerror="byId('palaceStory').hidden=true;byId('frame').classList.remove('story-active')"></script><site-footer></site-footer><script src="site-footer.js" defer></script></body></html>

@@ -23,15 +23,15 @@
       ],
       cast: [
         { id: 'saw', sprite: 'saw-reading', x: 35, y: 74, h: 24 },
-        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3 }
+        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3, entry: [[5,0],[3,0],[0,0]] }
       ],
       lines: [
         { text: 'Long after the palace lamps were lit, Prince Min Saw sat reading.' },
         { text: 'The water trembled in its bowl. Then the whole room shook.', cue: 'quake' },
-        { who: 'saw', text: 'Guard!', pose: 'saw-speaking' },
+        { who: 'saw', text: 'Guard!', action: 'call' },
         { who: 'guard', text: 'Your Highness! The earth is shaking! Tiles are falling in the courtyard.' },
         { who: 'guard', text: 'People are fleeing into the streets. Please, Your Highness, the open courtyard is safer.' },
-        { who: 'saw', text: 'Send help at once. Mobilise the army if necessary. Save as many people as you can.' }
+        { who: 'saw', text: 'Send help at once. Mobilise the army if necessary. Save as many people as you can.', action: 'command' }
       ]
     },
     {
@@ -41,11 +41,11 @@
       ],
       cast: [
         { id: 'saw', sprite: 'saw-throne', portrait: 'saw-seated', x: 61, y: 75, h: 34, left: true },
-        { id: 'seer', sprite: 'pone-nar', x: 37, y: 78, h: 31 },
-        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 86, y: 68, h: 30, left: true, enters: 3 }
+        { id: 'seer', sprite: 'pone-nar', x: 37, y: 78, h: 31, enters: 0, entry: [[-2,0],[-1,0],[0,0]] },
+        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 86, y: 68, h: 30, left: true, enters: 3, entry: [[2,0.5],[1,0.5],[0,0]] }
       ],
       lines: [
-        { who: 'seer', text: 'A boy was born last night. One day he will sit on Bagan’s throne.' },
+        { who: 'seer', text: 'A boy was born last night. One day he will sit on Bagan’s throne.', action: 'bow' },
         { who: 'saw', text: 'What is his name?' },
         { who: 'seer', text: 'I do not know.' },
         { who: 'saw', text: 'Find the boys born last night. Begin in the northern quarter. Search the palace too.' }
@@ -57,28 +57,42 @@
         { id: 'mother', sprite: 'mother', x: 28, y: 71, h: 30 },
         { id: 'maya', sprite: 'maya', x: 44, y: 78, h: 29, left: true },
         { id: 'kan', sprite: 'kan', x: 53, y: 84, h: 20 },
-        { id: 'escort', sprite: 'escort', x: 72, y: 69, h: 30, left: true, enters: 3 }
+        { id: 'escort', sprite: 'escort', x: 72, y: 69, h: 30, left: true, enters: 3, entry: [[4,-0.3],[2,-0.3],[0,0]] }
       ],
       lines: [
-        { who: 'maya', text: 'Pyin Sa, listen. They’re knocking on doors. Come with me. I’ll carry the baby.' },
+        { who: 'maya', text: 'Pyin Sa, listen. They’re knocking on doors. Come with me. I’ll carry the baby.', action: 'plead' },
         { who: 'mother', text: 'Give me your arm, A May Mya. I can walk.' },
         { who: 'maya', text: 'Mg Kan, stay beside me. We’re going together.' },
-        { who: 'escort', text: 'Please follow me closely, Princess. The carriage is waiting.' }
+        { who: 'escort', text: 'Please follow me closely, Princess. The carriage is waiting.', action: 'guide' },
+        { cue: 'follow', text: '' }
       ]
     }
   ];
 
   const spriteUrl = key => ASSETS[key] || art + key + '.webp';
+  // Floor cells project onto the palace artwork. Each room owns its cast and
+  // scripted routes. The courtyard uses the same route sampler with player-selected tiles.
+  const roomFloor = {
+    project: tile => ({x:50+5.6*tile.x+4.8*tile.y, y:70-3.4*tile.x+3.5*tile.y}),
+    at(x,y) {
+      const dx=x-50,dy=y-70,det=5.6*3.5+4.8*3.4;
+      return {x:(3.5*dx-4.8*dy)/det,y:(3.4*dx+5.6*dy)/det};
+    }
+  };
   const actors = new Map();
   const talk = el('storyTalk');
   const next = el('storyNext');
   const pause = el('storyPause');
   let sceneIndex = 0, lineIndex = 0, timer = null, due = 0, remaining = 0;
   let paused = false, finished = false;
+  const motion = typeof PalaceMotion !== 'undefined' ? PalaceMotion : null;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let animationFrame = 0, previousFrame = null, sceneTime = 0, beatTime = 0, manualMotion = false;
   // Keep the next room ready while the player reads this one.
   const preload = url => { const image = new Image(); image.src = url; };
   function buildScene() {
     const scene = scenes[sceneIndex];
+    sceneTime = 0;
     stage.dataset.room = scene.room;
     el('storySet').style.backgroundImage = 'url("' + art + scene.room + '.webp")';
     el('storyLocation').textContent = scene.title;
@@ -90,7 +104,7 @@
       node.style.left = item.x + '%';
       node.style.top = item.y + '%';
       node.style.height = item.h + '%';
-      node.style.zIndex = String(Math.round(item.y));
+      node.style.zIndex = String(Math.round(item.y*10));
       node.style.setProperty('--face', item.left ? '-1' : '1');
       const model = document.createElement('img');
       model.alt = item.label || names[item.id];
@@ -99,13 +113,102 @@
       node.append(model);
       node.hidden = item.enters !== undefined;
       el('storyActors').append(node);
-      if (item.id) actors.set(item.id, { ...item, node, model });
+      if (item.id) actors.set(item.id, { ...item, node, model, mark:roomFloor.at(item.x,item.y) });
     }
     const upcoming = scenes[sceneIndex + 1];
     if (upcoming) {
       preload(art + upcoming.room + '.webp');
       upcoming.cast.concat(upcoming.props || []).forEach(item => preload(spriteUrl(item.sprite)));
     }
+  }
+
+  // One surface per actor lets the stage keep its existing floor-depth order,
+  // portrait bubbles and responsive layout while the same joints drive the game.
+  function drawModel(actor, line) {
+    const size = motion?.size(actor.sprite);
+    if (!size || actor.node.hidden) return;
+    if (!actor.surface) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size[0]*2;
+      canvas.height = Math.ceil(size[1]*1.4);
+      canvas.setAttribute('aria-hidden','true');
+      actor.node.append(canvas);
+      actor.surface = canvas;
+      actor.brush = canvas.getContext('2d');
+      actor.node.classList.add('jointed');
+    }
+    let action = 'listen', cycles = 0, amount = 0;
+    if (actor.id === 'saw' && sceneIndex === 1 && lineIndex === 0) action = 'read';
+    if (line.cue === 'quake') action = 'react';
+    if (actor.id === line.who) action = line.action || 'speak';
+    if (actor.id === 'kan' && line.who === 'maya') action = 'look';
+    if (actor.journey) {
+      const {route,start,faceAfter} = actor.journey;
+      const elapsed=(sceneTime-start)*1000;
+      const pose=samplePalaceRoute(route,elapsed);
+      const floor=roomFloor.project(pose);
+      placeOnMap(actor,floor,elapsed<0?null:pose.facing);
+      cycles=pose.motion.cycles; amount=pose.motion.amount;
+      if (elapsed<route.duration) action='run';
+      else {
+        actor.journey=null;
+        actor.node.style.setProperty('--face',String(faceAfter ?? pose.facing));
+        if (line.who===actor.id) { talk.hidden=false; positionTalk(); }
+      }
+    }
+    const ctx=actor.brush, canvas=actor.surface;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width/2,canvas.height/2+size[1]/2);
+    motion.draw(ctx,actor.sprite,size[1],{action,seconds:sceneTime-beatTime,acting:!reduced.matches,cycles,amount});
+    ctx.restore();
+  }
+  function paintCast() {
+    if (finished) return;
+    const line=scenes[sceneIndex].lines[lineIndex];
+    actors.forEach(actor=>drawModel(actor,line));
+  }
+  function refreshAnimation() {
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame=0; previousFrame=null;
+    paintCast();
+    if (finished || (paused && !manualMotion) || document.hidden || reduced.matches || !actors.size || !motion?.size(scenes[sceneIndex].cast[0].sprite)) return;
+    function tick(now) {
+      if (previousFrame===null || now-previousFrame>=30) {
+        if (previousFrame!==null) sceneTime+=Math.max(0,now-previousFrame)/1000;
+        previousFrame=now;
+        paintCast();
+      }
+      if (paused && !Array.from(actors.values()).some(actor=>actor.journey)) {
+        manualMotion=false; animationFrame=0; return;
+      }
+      animationFrame=requestAnimationFrame(tick);
+    }
+    animationFrame=requestAnimationFrame(tick);
+  }
+  function placeOnMap(actor,floor,facing) {
+    actor.node.style.left=floor.x+'%';actor.node.style.top=floor.y+'%';
+    actor.node.style.height=actor.h*depthAt(actor,floor.y)+'%';
+    actor.node.style.zIndex=String(Math.round(floor.y*10));
+    if (facing) actor.node.style.setProperty('--face',String(facing));
+  }
+  const depthAt = (actor,y) => Math.max(.68,1+(y-actor.y)*.009);
+  function stageRoute(actor,tiles,delay=0,faceAfter) {
+    const place=tile=>{
+      const floor=roomFloor.project(tile);
+      return {x:floor.x*16,y:floor.y*9,height:actor.h*9*depthAt(actor,floor.y)};
+    };
+    const route=makePalaceRoute(tiles[0],tiles.slice(1),place,500);
+    actor.journey={route,start:sceneTime+delay,faceAfter};
+    placeOnMap(actor,roomFloor.project(tiles[0]),null);
+    return delay*1000+route.duration;
+  }
+  function land(actor) {
+    if (!actor.journey) return;
+    const {route,faceAfter}=actor.journey;
+    const pose=samplePalaceRoute(route,route.duration);
+    placeOnMap(actor,roomFloor.project(pose),faceAfter ?? pose.facing);
+    actor.journey=null;
   }
 
   function positionTalk() {
@@ -155,21 +258,36 @@
     if (scene.room === 'chamber' && line.who === 'maya' && lineIndex === 2) {
       who.node.style.setProperty('--face', '1');
     }
+    beatTime=sceneTime;
+    let travelTime=0;
     for (const actor of actors.values()) {
-      if (actor.node.hidden && lineIndex >= actor.enters) {
-        actor.node.hidden = false;
-        if (!paused) actor.node.classList.add('arriving');
+      land(actor);
+      if (actor.node.hidden && lineIndex>=actor.enters) {
+        actor.node.hidden=false;
+        if ((!paused || manualMotion) && !reduced.matches && motion?.size(actor.sprite)) {
+          const tiles=actor.entry.map(([x,y])=>({x:actor.mark.x+x,y:actor.mark.y+y}));
+          const duration=stageRoute(actor,tiles,0,actor.left?-1:1);
+          travelTime=Math.max(travelTime,duration);
+        }
       }
     }
-    if (who && line.pose) {
-      who.model.src = spriteUrl(line.pose);
-      who.node.style.height = '33%';
+    if (line.cue==='follow') {
+      // The helper leads. The family follows across their own floor marks.
+      const gate=roomFloor.at(95,51);
+      ['escort','kan','maya','mother'].forEach((id,index)=>{
+        const member=actors.get(id);
+        if (motion?.size(member.sprite) && (!paused || manualMotion) && !reduced.matches) {
+          const ahead={x:gate.x-index*.74, y:gate.y+index*.14};
+          const via={x:(member.mark.x+ahead.x)/2, y:member.mark.y};
+          travelTime=Math.max(travelTime,stageRoute(member,[member.mark,via,ahead],index*.16,1));
+        } else placeOnMap(member,{x:95-index*4.2,y:51+index*2.4},1);
+      });
     }
     el('storyWorld').classList.toggle('quake', !paused && line.cue === 'quake');
     el('storyPage').hidden = !prologue;
     el('storyLocation').hidden = prologue;
-    el('storyNarration').hidden = prologue || !!who;
-    talk.hidden = !who;
+    el('storyNarration').hidden = prologue || !!who || !line.text;
+    talk.hidden = !who || !!who.journey;
     if (prologue) {
       el('storyPassage').textContent = line.text;
     } else if (who) {
@@ -184,12 +302,19 @@
     el('storySkipPage').hidden = !prologue;
     next.textContent = sceneIndex === scenes.length - 1 && lineIndex === scene.lines.length - 1
       ? 'Enter courtyard' : 'Next';
-    remaining = Math.max(who ? 3600 : 4800, 1600 + line.text.split(/\s+/).length * 365);
+    const words = line.text.split(/\s+/).length;
+    remaining = prologue
+      ? Math.max(4000, 1200 + words * 275)
+      : Math.max(who ? 3600 : 4800, 1600 + words * 365);
+    if (line.cue==='follow') remaining=Math.max(450,travelTime+250);
+    else if (who?.journey) remaining+=travelTime;
+    refreshAnimation();
     schedule();
   }
   function enterMission() {
     if (finished) return;
     finished = true;
+    if (animationFrame) cancelAnimationFrame(animationFrame);
     cancelTimer();
     layout.disconnect();
     document.removeEventListener('visibilitychange', visibility);
@@ -201,6 +326,12 @@
   }
   function advance() {
     if (finished) return;
+    // In manual playback, finish the arrival before stepping past its dialogue.
+    const speaker=actors.get(scenes[sceneIndex].lines[lineIndex].who);
+    if (paused && speaker?.journey) {
+      land(speaker); talk.hidden=false; positionTalk(); refreshAnimation(); return;
+    }
+    manualMotion=paused;
     if (++lineIndex >= scenes[sceneIndex].lines.length) {
       lineIndex = 0;
       if (++sceneIndex >= scenes.length) { enterMission(); return; }
@@ -211,6 +342,7 @@
   function visibility() {
     if (document.hidden) holdTimer();
     else schedule();
+    refreshAnimation();
   }
   function keyboard(event) {
     if (event.key === 'Escape' && !event.repeat) {
@@ -222,13 +354,14 @@
 
   pause.addEventListener('click', () => {
     paused = !paused;
+    manualMotion=false;
     pause.textContent = paused ? 'Resume' : 'Pause';
     stage.classList.toggle('story-paused', paused);
     if (paused) {
       holdTimer();
       el('storyWorld').classList.remove('quake');
-      actors.forEach(actor => actor.node.classList.remove('arriving'));
     } else schedule();
+    refreshAnimation();
   });
   next.addEventListener('click', advance);
   el('storySkipPage').addEventListener('click', () => {
@@ -246,4 +379,5 @@
   stage.hidden = false;
   buildScene();
   showLine();
+  motion?.ready.then(loaded => { if (loaded && !finished) refreshAnimation(); });
 })();

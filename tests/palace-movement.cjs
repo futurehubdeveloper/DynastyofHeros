@@ -49,10 +49,10 @@ function playFrames(times) {
   }
   assert.equal(frames.length, 0);
 }
-playFrames([992, 1000, 1078, 1160]);
+playFrames([992, 1000, 1078, 3000]);
 assert.equal(run('team[2].x === 1 && team[2].y === 4 && canAct()'), true);
 
 run('endTurn()');
-playFrames([995, 1030, 1200]);
+playFrames([995, 1030, 3000]);
 assert.equal(run('turn'), 2);
 console.log('Palace party and patrols stay visible during movement and return control.');
