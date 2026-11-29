@@ -131,7 +131,6 @@ dialog::backdrop { background:#080706ba; }
 #gateTalk { padding-bottom:9px; row-gap:10px; }
 #gateNext { position:static; grid-column:2; justify-self:end; }
 
-.commands button small[lang=my] { display:block; margin:.22rem 0 .08rem; font:500 .76em/1.65 system-ui,sans-serif; }
 #gateTalk[data-arrow="right"]::after,#gateTalk[data-arrow="left"]::after {
   bottom:auto; top:calc(var(--pointer-y) - 8px);
 }

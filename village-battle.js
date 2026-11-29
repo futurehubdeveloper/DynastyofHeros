@@ -1,6 +1,8 @@
-// The three relatives start between the gate detachment and the rear detachment.
+// Negative rows continue the road up to the hut steps. Each pair bounds a walkable row.
 const villageWidth = 16;
 const villageHeight = 10;
+const hutRows = [[4, 5], [3, 6], [2, 7], [1, 8]];
+const firstVillageRow = -hutRows.length;
 const ranks = { Legend: 9, Epic: 7, Master: 5, Elite: 4 };
 const commandInterval = 5;
 const soldierLevel = 45;
@@ -8,10 +10,10 @@ const orderChance = .5;
 const chopCriticalChance = .2;
 const specialMove = { commander: 'Cross Slash', tint: 'Mighty Chop', pyae: 'Triple Thrust', guard: 'Double Thrust' };
 function villageSkillName(unit, technique = unit.nextHook) {
-  if (technique==='backKick') return 'Khon Hle Nauk Kan';
+  if (technique==='backKick') return 'Jumping Back Kick';
   if (unit.id === 'general') {
     const hand=technique===true ? unit.nextHook : technique;
-    return hand==='right' ? 'Nyar Wike Let Thee' : 'Bal Wike Let Thee';
+    return hand==='right' ? 'Right Hook' : 'Left Hook';
   }
   return specialMove[unit.model];
 }
@@ -23,8 +25,13 @@ function strikeCount(unit, skill) {
 const directions = [[1, 0], [0, -1], [0, 1], [-1, 0]];
 const squareKey = (x, y) => x + ',' + y;
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-const onBoard = (x, y) => x >= 0 && y >= 0 && x < villageWidth && y < villageHeight;
-const isGate = (x, y) => x === villageWidth - 1 && y <= 2;
+function onBoard(x, y) {
+  if (y < firstVillageRow || y >= villageHeight || x < 0 || x >= villageWidth) return false;
+  if (y >= 0) return true;
+  const [left, right] = hutRows[y - firstVillageRow];
+  return x >= left && x <= right;
+}
+const isGate = (x, y) => x === villageWidth - 1 && y >= 0 && y <= 2;
 const standing = unit => unit.hp > 0 && !unit.escaped;
 
 function villageUnit(id, name, model, level, rank, weapon, x, y, facing = 1) {
@@ -62,9 +69,9 @@ class VillageBattle {
   constructor(random = Math.random) {
     this.random = random;
     this.family = [
-      villageUnit('general', 'General Min Sithu', 'general', 54, 'Legend', 'Fists', 7, 4),
-      villageUnit('tint', 'Nga Tint', 'tint', 42, 'Epic', 'Sword', 8, 3),
-      villageUnit('pyae', 'Nga Pyae Wa', 'pyae', 34, 'Master', 'Spear', 8, 6)
+      villageUnit('general', 'General Min Sithu', 'general', 54, 'Legend', 'Fists', 5, -1),
+      villageUnit('tint', 'Nga Tint', 'tint', 42, 'Epic', 'Sword', 4, -4),
+      villageUnit('pyae', 'Nga Pyae Wa', 'pyae', 34, 'Master', 'Spear', 3, -2)
     ];
     this.family[0].nextHook = 'left';
     this.commander = villageUnit('commander', 'Royal Commander', 'commander', 60, 'Legend', 'Sword', 14, 1, -1);

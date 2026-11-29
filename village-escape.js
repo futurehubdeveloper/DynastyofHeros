@@ -6,7 +6,7 @@ const models = ['general','tint','pyae','guard','commander'];
 const portraitPath = unit => unit.model === 'commander' ? 'assets/portraits/royal-commander.webp' : art+unit.model+'.webp';
 const sprites = new Map();
 const silhouettes = new WeakMap();
-const unitHeight = {general:87, tint:86, pyae:83, guard:91, commander:98};
+const unitHeight = {general:76, tint:75, pyae:73, guard:79, commander:86};
 // Visible source rectangles and the center of the planted feet in each original pose.
 // Each row gives source x, y, width, height and foot x relative to that rectangle.
 const poseFrames = {
@@ -470,7 +470,7 @@ function paint() {
   for(const [dx,dy] of directions) drawPuddle(wellTile.x+dx,wellTile.y+dy);
   if(showMoves) {
     const routes=battle.routes(selected);
-    for(let y=0;y<villageHeight;y++) for(let x=0;x<villageWidth;x++) {
+    for(let y=firstVillageRow;y<villageHeight;y++) for(let x=0;x<villageWidth;x++) {
       const gate=isGate(x,y);
       if(!gate && !routes.has(squareKey(x,y))) continue;
       const tile=tilePath(x,y);
@@ -552,13 +552,12 @@ function display() {
     if(cmd==='herb') button.textContent='Herb ×'+battle.herbs;
     if(cmd==='skill') {
       button.textContent=villageSkillName(selected);
-      const hook=selected.id==='general' ? (selected.nextHook==='left'?'Left hook':'Right hook')+' · ' : '';
-      button.title=hook+villageSkillName(selected)+' · '+skillCost(selected)+' MP';
+      button.title=villageSkillName(selected)+' · '+skillCost(selected)+' MP';
     }
     if(cmd==='backKick') {
       button.hidden=selected.id!=='general';
       button.disabled=button.disabled || button.hidden || selected.mp<skillCost(selected,cmd);
-      button.title='Khon Hle Nauk Kan · 2× damage · 1–2 squares in a straight line · '+skillCost(selected,cmd)+' MP';
+      button.title=villageSkillName(selected,cmd)+' · 2× damage · 1–2 squares in a straight line · '+skillCost(selected,cmd)+' MP';
     }
     if(cmd==='valor') {
       button.hidden=selected.id!=='general';
@@ -911,7 +910,7 @@ function pick(event) {
     return sx>=0 && sx<sw && sy>=0 && sy<sh && spriteMask(img).pixels[(sy*sw+sx)*4+3]>70;
   });
   if(u) return {x:u.x,y:u.y,unit:u};
-  for(let ty=0;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) if(ctx.isPointInPath(tilePath(tx,ty),x*renderScale,y*renderScale)) return {x:tx,y:ty};
+  for(let ty=firstVillageRow;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) if(onBoard(tx,ty) && ctx.isPointInPath(tilePath(tx,ty),x*renderScale,y*renderScale)) return {x:tx,y:ty};
 }
 field.addEventListener('click',e=>{keyboard=false;const p=pick(e);if(p) activate(p.x,p.y,p.unit);});
 field.addEventListener('pointermove',e=>{
@@ -921,7 +920,12 @@ field.addEventListener('pointermove',e=>{
 });
 field.addEventListener('keydown',e=>{
   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(dir){e.preventDefault();keyboard=true;cursor.x=Math.min(villageWidth-1,Math.max(0,cursor.x+dir[0]));cursor.y=Math.min(villageHeight-1,Math.max(0,cursor.y+dir[1]));paint();}
+  if(dir) {
+    e.preventDefault();keyboard=true;
+    const x=cursor.x+dir[0], y=cursor.y+dir[1];
+    if(onBoard(x,y)) cursor={x,y};
+    paint();
+  }
   else if(e.key==='Enter'||e.key===' '){e.preventDefault();activate(cursor.x,cursor.y);}
 });
 document.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>setMode(b.dataset.command));
