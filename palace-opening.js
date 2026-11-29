@@ -8,6 +8,11 @@
     saw: 'Prince Min Saw', seer: 'Pone Nar', guard: 'Palace Guard',
     mother: 'Princess Pyin Sa', maya: 'A May Mya', kan: 'Mg Kan', escort: 'Loyal Helper'
   };
+  // Floor marks lead out between the outward-open leaf and the terrace.
+  // Both actors line up on the interior boards before crossing the sill.
+  const guardWait = [90.5,57.2];
+  const terracePath = [guardWait,[95.97,54.8],[96.10,49],[96.90,42.8],[105.8,45.2]];
+  const backdropUrl = room => art + room + '.webp' + (room === 'study' ? '?v=terrace-door' : '');
   const scenes = [
     {
       room: 'prologue', title: 'Prologue', cast: [],
@@ -17,13 +22,13 @@
       ]
     },
     {
-      room: 'study', title: 'The reading room',
+      room: 'study', title: 'The reading room', depthScale: .012,
       props: [
         { sprite: 'scroll-table', label: 'Low reading table with manuscripts and a bundle of spare scrolls', x: 35.6, y: 81, h: 16.5, bowl: true }
       ],
       cast: [
         { id: 'saw', sprite: 'saw-reading', x: 35, y: 74, h: 24 },
-        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3, entrance: [[100.8,44],[96.2,48.4],[90.5,57.2],[80,63],[65,71]] }
+        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3, entrance: [...terracePath.slice().reverse(),[80,63],[65,71]] }
       ],
       lines: [
         { text: 'Long after the palace lamps were lit, Prince Min Saw sat reading.' },
@@ -102,7 +107,7 @@
     const scene = scenes[sceneIndex];
     sceneTime = 0;
     stage.dataset.room = scene.room;
-    el('storySet').style.backgroundImage = 'url("' + art + scene.room + '.webp")';
+    el('storySet').style.backgroundImage = 'url("' + backdropUrl(scene.room) + '")';
     el('storyLocation').textContent = palaceText(scene.title);
     el('storyActors').replaceChildren();
     actors.clear();
@@ -131,16 +136,10 @@
       el('storyActors').append(node);
       if (item.id) actors.set(item.id, { ...item, node, model, baseY:item.y, mark:roomFloor.at(item.x,item.y) });
     }
-    if (scene.room === 'study') {
-      el('storyActors').append(waterSurface('wall-water'));
-      const doorway=document.createElement('div');
-      doorway.className='study-doorway';
-      doorway.setAttribute('aria-hidden','true');
-      el('storyActors').append(doorway);
-    }
+    if (scene.room === 'study') el('storyActors').append(waterSurface('wall-water'));
     const upcoming = scenes[sceneIndex + 1];
     if (upcoming) {
-      preload(art + upcoming.room + '.webp');
+      preload(backdropUrl(upcoming.room));
       upcoming.cast.concat(upcoming.props || []).forEach(item => preload(spriteUrl(item.sprite)));
     }
   }
@@ -231,7 +230,7 @@
     actor.node.style.zIndex=String(Math.round(floor.y*10));
     if (facing) actor.node.style.setProperty('--face',String(facing));
   }
-  const depthAt = (actor,y) => Math.max(.68,1+(y-actor.baseY)*.009);
+  const depthAt = (actor,y) => Math.max(.68,1+(y-actor.baseY)*(scenes[sceneIndex].depthScale ?? .009));
   function stageRoute(actor,tiles,delay=0,faceAfter,gait='walk') {
     const place=tile=>{
       const floor=roomFloor.project(tile);
@@ -325,8 +324,8 @@
         prince.rising=true;
       }
       const routes=leaving
-        ? [[guard,[[90.5,57.2],[96.2,48.4],[105,43]],0],[prince,[[84,61],[90.5,57.2],[96.2,48.4],[105,43]],.15]]
-        : [[guard,[[65,71],[81,62],[90.5,57.2]],0],[prince,[[35,74],[46,70],[70,66],[84,61]],.58]];
+        ? [[guard,terracePath,0],[prince,[[84,61],...terracePath],.55]]
+        : [[guard,[[65,71],[81,62],guardWait],0],[prince,[[35,74],[46,70],[70,66],[84,61]],.58]];
       for (const [actor,marks,delay] of routes) {
         const [x,y]=marks.at(-1);
         if (!reduced.matches && motion?.size(actor.sprite)) {

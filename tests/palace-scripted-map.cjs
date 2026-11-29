@@ -97,8 +97,18 @@ async function main() {
   assert(clock-quakeStart>=2500 && clock-quakeStart<2800);
   until(() => !actor('Palace Guard').hidden);
   assert(byId('storyTalk').hidden);
+  function crossingSill(label) {
+    const node=actor(label);
+    const x=parseFloat(node.style.left), y=parseFloat(node.style.top);
+    if (y<47.9 || y>50.1) return false;
+    // The swung leaf ends at 92% of the scene. Allow room for the body,
+    // clothing and spear on either side of the actor's foot anchor.
+    assert(x>95.9 && x<96.8, label+' must clear the leaf on the terrace side');
+    return true;
+  }
   const doorway = xpos('Palace Guard');
-  until(() => xpos('Palace Guard') < doorway - 3);
+  until(() => crossingSill('Palace Guard'));
+  assert(xpos('Palace Guard') < doorway - 3);
   assert(byId('storyTalk').hidden);
   until(() => !byId('storyTalk').hidden);
   assert.equal(byId('storyName').textContent, 'Palace Guard');
@@ -109,6 +119,9 @@ async function main() {
   assert.equal(room(),'study');
   until(() => Math.abs(xpos('Palace Guard')-90.5)<.01);
   assert.equal(parseFloat(actor('Palace Guard').style.top),57.2,'wait on interior floorboards');
+  until(() => crossingSill('Palace Guard'));
+  until(() => crossingSill('Prince Min Saw'));
+  assert(xpos('Palace Guard')>100,'the guard clears the opening before the prince crosses');
   until(() => xpos('Prince Min Saw')>100);
   until(() => room() === 'sitting');
   assert(actor('Prince Min Saw').children[0].src.includes('saw-throne.webp'));
