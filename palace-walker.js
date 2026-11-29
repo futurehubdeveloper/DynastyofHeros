@@ -342,8 +342,10 @@ const PalaceWalker = (() => {
     const twist=amount*(carrying ? .013 : .047)*step;
     const legSpan=j.nearThigh ? j.nearFoot[1]-j.nearThigh[1] : h*.3;
     hip[7]=legSpan*amount*((run?.025:.004)+(run?.025:.005)*Math.cos(4*Math.PI*phase))+rise*h*.07;
-    const body=joint(hip,j.body,chest+(pose.action==='bow'?.065*Math.sin(Math.min(1,t)*Math.PI/2):0),twist);
-    const b={pelvis:hip,body,head:joint(body,j.head,-chest*.7+(talking?.018*Math.sin(3*t):0),-twist*.78)};
+    const gather=pose.gather||0;
+    hip[7]+=gather*h*.21;
+    const body=joint(hip,j.body,chest+gather*.90+(pose.action==='bow'?.065*Math.sin(Math.min(1,t)*Math.PI/2):0),twist);
+    const b={pelvis:hip,body,head:joint(body,j.head,-chest*.7-gather*.17+(talking?.018*Math.sin(3*t):0),-twist*.78)};
     if(j.held) b.held=joint(body,j.held,.012*amount*Math.cos(4*Math.PI*phase));
     if(!j.nearThigh) {
       const read=pose.action==='read', react=pose.action==='react' || pose.action==='call';
@@ -351,8 +353,9 @@ const PalaceWalker = (() => {
       b.head=joint(body,j.head,settle*(read ? .028*Math.sin(t*1.6) : react ? -.095 : talking ? .023*Math.sin(t*3):0));
       if(j.held)b.held=joint(body,j.held,settle*(read ? .02*Math.sin(t*1.6+.5) : react ? .065 : 0));
       if(j.nearUpper) {
-        b.nearUpper=joint(body,j.nearUpper,talking ? -.035*settle : 0);
-        b.nearLower=joint(b.nearUpper,j.nearLower,talking ? -.07*settle : 0);
+        const tug=pose.action==='adjust-pasoe' ? .07*Math.cos(t*Math.PI) : 0;
+        b.nearUpper=joint(body,j.nearUpper,talking ? -.035*settle : -tug*.5);
+        b.nearLower=joint(b.nearUpper,j.nearLower,talking ? -.07*settle : tug);
       }
       return b;
     }
@@ -368,13 +371,13 @@ const PalaceWalker = (() => {
       // Ease from the authored three-quarter stance onto two parallel foot
       // tracks. Keep a small perspective offset between left and right.
       const track=ax+amount*(center-ax)*.64;
-      const dx=track-hx-hip[3]+h*(travel*stride*amount+rise*.038);
+      const dx=track-hx-hip[3]+h*(travel*stride*amount+rise*.038+(near?.08:-.11)*gather);
       const dy=ay-hy-hip[7]-(l1+l2)*(run?.15:.055)*lift*amount;
       const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2,Math.hypot(dx,dy)));
       const flex=Math.acos(Math.max(-1,Math.min(1,(l1*l1+distance*distance-l2*l2)/(2*l1*distance))));
       const direction=Math.atan2(dy,dx), upper=direction-flex;
       const lower=Math.atan2(distance*Math.sin(direction)-l1*Math.sin(upper),distance*Math.cos(direction)-l1*Math.cos(upper));
-      const blend=Math.min(1,(amount+rise)*4);
+      const blend=Math.min(1,(amount+rise+gather)*4);
       const angle1=(upper-Math.atan2(ky-hy,kx-hx))*blend, angle2=(lower-Math.atan2(ay-ky,ax-kx))*blend;
       b[thigh]=joint(hip,j[thigh],angle1);
       b[shin]=joint(b[thigh],j[shin],angle2-angle1);
@@ -385,6 +388,7 @@ const PalaceWalker = (() => {
       const grip=near && j.weapon, counter=step*(near?1:-1);
       let shoulder=amount*(grip ? .07*counter : (run?.36:.21)*counter);
       let elbow=-amount*(grip ? .10 : (run?.30:.10)*(1-.32*counter));
+      if(gather) { shoulder-=gather*(near?.70:.56); elbow-=gather*.16; }
       if(talking && near && !grip) { shoulder-=.10; elbow-=.17; }
       if(near && arms) {
         const p=pose.throwProgress||0;

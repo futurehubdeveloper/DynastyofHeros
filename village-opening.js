@@ -1,0 +1,354 @@
+// Episode 3, pp. 3–6 (the bridge), and Episode 4, pp. 1–4, 8–10 (hut and trail).
+// The scene clock drives positions, joint poses, projectiles and text together.
+const VillageOpening = (() => {
+  const dialog=document.getElementById('villageOpening'), canvas=document.getElementById('openingMap');
+  const ctx=canvas.getContext('2d'), line=dialog.querySelector('.opening-line'), title=document.getElementById('openingTitle');
+  const picker=document.getElementById('openingScene'), pause=document.getElementById('openingPause');
+  const next=document.getElementById('openingNext'), skip=document.getElementById('openingSkip');
+  const my=/^(my|mm)$/.test(new URLSearchParams(location.search).get('lang')||'');
+  const tr=(en,mm)=>my?mm:en;
+  const names={
+    general:tr('General Min Sithu','ဗိုလ်ချုပ် မင်းစည်သူ'),tint:tr('Nga Tint','ငတင့်'),pyae:tr('Nga Pyae Wa','ငပြည့်ဝ'),
+    maya:tr('A May Mya','အမေမြ'),mother:tr('Princess Pyin Sa','မင်းသမီး ပဉ္စ'),kan:tr('Mg Kan','မောင်ကံ')
+  };
+  const scenes=[
+    {id:'bridge', title:tr('The village bridge','ရွာတံတား'),duration:27,lines:[
+      [2.2,5.8,'pyae',tr('Brother, how do I always end up with the heaviest bundle?','အစ်ကိုရေ၊ ဘာလို့ အလေးဆုံးထင်းစည်းက ကျွန်တော့်ဆီပဲ အမြဲရောက်လာတာလဲ။')],
+      [5.8,9.2,'tint',tr('You spent the day talking. Now you can carry the wood.','တစ်နေ့လုံး စကားပဲပြောနေတာကိုး။ အခုတော့ ထင်းထမ်းပေါ့ကွာ။')],
+      [9.5,12,'general',tr('Stop. Do you hear that?','ခဏရပ်။ ကြားလား။')],
+      [12,15.3,'tint',tr('Torches on the road. Armed men.','လမ်းပေါ်မှာ မီးတုတ်တွေ။ လက်နက်ကိုင်တွေပါလား။')],
+      [15.3,19.1,'general',tr('Look at their formation. Those are Royal Guards.','သူတို့တန်းစီလာပုံကို ကြည့်။ ဒါ တော်ဝင်အစောင့်တွေပဲ။')],
+      [19.1,22,'pyae',tr('Quick! We have to warn them!','မြန်မြန်။ ရွာထဲကို အမြန်သတိပေးရမယ်။')]
+    ]},
+    {id:'hut',title:tr('Inside the hut','တဲအိမ်အတွင်း'),duration:48,lines:[
+      [1,3.7,'maya',tr('What’s happened?','ဘာဖြစ်လာကြတာလဲ။')],
+      [3.7,6.8,'general',tr('The king’s men are in the village.','ဘုရင့်စစ်သည်တွေ ရွာထဲရောက်နေပြီ။')],
+      [6.8,10,'mother',tr('Here? Already? General, will they find us?','ဒီကို ရောက်နေပြီလား။ ဗိုလ်ချုပ်၊ သူတို့ ကျွန်မတို့ကို ရှာတွေ့သွားမှာလား။')],
+      [10,14.2,'general',tr('They’re searching every house. If we stay, they will. We have to leave now.','တစ်အိမ်တက်ဆင်း လိုက်ရှာနေတာ။ ဒီမှာ ဆက်နေရင် တွေ့သွားလိမ့်မယ်။ အခုထွက်မှ ဖြစ်မယ်။')],
+      [14.2,18.7,'mother',tr('I can’t make that climb. Take my son.','ကျွန်မ ဒီတောင်ကို မတက်နိုင်ဘူး။ ကျွန်မသားလေးကို ခေါ်သွားပါ။')],
+      [18.7,22.1,'maya',tr('I’ll carry him, my lady.','မင်းသမီး၊ သားတော်လေးကို ကျွန်မ ချီသွားပါမယ်။')],
+      [22.1,25.3,'general',tr('Mg Kan. Get the two bags.','မောင်ကံ၊ အထုပ်နှစ်ထုပ် ယူခဲ့။')],
+      [25.3,27.5,'kan',tr('Yes, Grandpa!','ဟုတ်ကဲ့၊ အဘိုး။')],
+      [27.5,30.4,'tint',tr('Stay close to Grandma.','အဘွားနားက မခွာနဲ့နော်။')],
+      [30.4,33.6,'kan',tr('Aren’t you coming, Pa?','အဖေက လိုက်မလာဘူးလား။')],
+      [33.6,37.6,'tint',tr('I’m staying with Madam. Grandpa and your uncle are staying too.','အဖေက မင်းသမီးနဲ့ ဒီမှာ နေခဲ့မယ်။ အဘိုးနဲ့ ဦးလေးလည်း နေခဲ့မယ်။')],
+      [37.6,40.3,'pyae',tr('I’ll watch the door.','တံခါးဝကို ကျွန်တော် ကြည့်ထားမယ်။')],
+      [40.3,44.1,'mother',tr('Go while he’s asleep.','သားလေး အိပ်နေတုန်း သွားကြပါ။')]
+    ]},
+    {id:'trail',title:tr('The mountain path','တောင်ပေါ်လမ်း'),duration:24,lines:[
+      [20.8,23.2,'kan',tr('Grandma, wait for me!','အဘွားရေ၊ ကျွန်တော့်ကို စောင့်ဦး။')]
+    ]}
+  ];
+  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,k)=>a+(b-a)*k;
+  const progress=(t,a,b)=>clamp((t-a)/(b-a));
+  const smooth=x=>x*x*(3-2*x);
+  const approach=(t,a,b)=>smooth(progress(t,a,b));
+  const imgs={}, poses=new Map();
+  let assets,part=0,clock=0,paused=false,ready=false,frame=0,prior=0,complete=null,lastLine=null;
+
+  function picture(key,url){
+    const im=new Image(); im.src=url;
+    return im.decode().then(()=>{imgs[key]=im;});
+  }
+  function load(){
+    if(!assets) assets=Promise.allSettled([
+      ...scenes.map(s=>picture(s.id,'assets/game/village-opening/'+s.id+'.webp')),
+      picture('glance','assets/game/village-opening/kan-look-downhill.webp'),
+      ...['general','tint','pyae','guard'].map(id=>picture(id,'assets/game/village/'+id+'.webp')),
+      ...Object.entries({kan:'kan',mother:'mother',maya:'maya'}).map(([id,file])=>
+        picture(id,'assets/game/village-opening/'+file+'-fallback.webp')),
+      PalaceMotion.ready
+    ]);
+    return assets;
+  }
+  function shadow(x,y,w){
+    ctx.fillStyle='rgba(28,17,25,.32)';ctx.beginPath();ctx.ellipse(x,y,w,w*.23,0,0,Math.PI*2);ctx.fill();
+  }
+  function imageAt(key,x,y,h,facing=1){
+    const im=imgs[key]; if(!im)return;
+    ctx.save();ctx.translate(x,y);ctx.scale(facing,1);const w=h*im.width/im.height;
+    ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();
+  }
+  // Sample each rig on demand. Bounded-phase caching lets six actors share the map
+  // at phone frame rates, and keeps bone movement tied to distance travelled.
+  function poseFor(model,action,cycles,amount,gather,throwProgress){
+    const phase=Math.floor(((cycles%1)+1)%1*18), fold=Math.round(gather*16);
+    const toss=throwProgress===undefined?-1:Math.round(throwProgress*28);
+    const key=[model,action,phase,amount,fold,toss].join('/');
+    if(poses.has(key))return poses.get(key);
+    const tile=document.createElement('canvas');tile.width=288;tile.height=310;
+    const g=tile.getContext('2d');g.translate(144,270);let hand;
+    const pose={action,amount,cycles:phase/18,seconds:phase/18*2,gather:fold/16,
+      onGrip:(x,y)=>{hand=[x/215,y/215];}};
+    if(toss>=0)pose.throwProgress=toss/28;
+    if(!PalaceMotion.draw(g,model,215,pose))return null;
+    const result={tile,hand}; if(poses.size>=420)poses.delete(poses.keys().next().value);
+    poses.set(key,result);return result;
+  }
+  function ellipse(x,y,rx,ry,fill,stroke){
+    ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}
+    if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}
+  }
+  function logs(a){
+    const h=a.h;ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face*h/155,h/155);
+    ctx.translate(-23,-90+(a.speed?Math.sin(a.cycles*2*Math.PI)*1.4:0));ctx.rotate(-.27);
+    for(const [dx,dy] of [[0,-12],[-4,0],[2,9]]){
+      ctx.fillStyle='#704428';ctx.strokeStyle='#3d291f';ctx.lineWidth=1.7;
+      ctx.beginPath();ctx.roundRect(-34+dx,dy-6,64,13,6);ctx.fill();ctx.stroke();
+      ellipse(-29+dx,dy,5,6,'#d0a168','#643d22');ellipse(-28+dx,dy,2,3,null,'#996739');
+    }
+    ctx.strokeStyle='#c7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-4,-18);ctx.lineTo(-4,16);ctx.stroke();ctx.restore();
+  }
+  function actor(id,model,x,y,h,face=1,dist=0,speed=0,action='walk'){
+    return {id,model,x,y,h,face,cycles:dist/(h*(action==='run'?.55:.46)),speed,action};
+  }
+  function drawActor(a){
+    shadow(a.x,a.y+1,a.h*.18);
+    if(a.logs)logs(a);
+    if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.28);return;}
+    const kneel=a.gather||0;
+    const folded=kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
+    const blend=folded?smooth(clamp((kneel-.15)/.65)):0;
+    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss);
+    if(!pose){imageAt(a.id.startsWith('royal')?'guard':a.id,a.x,a.y,a.h,a.face);return;}
+    const scale=a.h/215;
+    ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face,scale);
+    if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
+    if(blend>0){ctx.globalAlpha=blend;ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
+    ctx.restore();
+    if(pose.hand)a.hand=[a.x+a.face*a.h*pose.hand[0],a.y+a.h*pose.hand[1]];
+  }
+  function world(){
+    const bg=imgs[scenes[part].id];if(bg)ctx.drawImage(bg,0,0,1280,720);
+    else{ctx.fillStyle='#343644';ctx.fillRect(0,0,1280,720);}
+  }
+  function bridge(t){
+    const family=[],floor=x=>x<554?625-.408*x:399-.254*(x-554);
+    for(const [i,id] of ['pyae','tint','general'].entries()){
+      const a=progress(t,0,8.8),b=progress(t,21.7,26.9);
+      const start=32+i*76,end=408+i*75,x=lerp(start,end,a)+(830+i*3)*b;
+      const y=floor(x)+[15,-13,4][i];
+      const h=clamp(92+(y-230)*.20,65,174),face=t>9.2+i*.17&&t<21.7?-1:1;
+      const d=(end-start)*a+830*b;
+      const unit=actor(id,'wood-'+id,x,y,h,face,d,t<8.8||b>0, b>0?'run':'walk');
+      unit.logs=t<21.7;family.push(unit);
+    }
+    const guards=[];
+    if(t>8.4)for(let i=0;i<3;i++){
+      const p=progress(t,8.4+i*.4,16.9+i*.4),x=lerp(-85-i*43,230-i*66,p),y=floor(x)+(i%2?34:4);
+      guards.push(actor('royal'+i,'patrol',x,y,157,1,p*306,p>0&&p<1));
+    }
+    return [...family,...guards];
+  }
+  function hut(t){
+    const door=progress(t,44,47.9),leave=progress(t,44.65,47.95), fetch=approach(t,22.7,25.3);
+    const positions=[
+      actor('general','wood-general',378,481,172,1),
+      actor('tint','wood-tint',255,536,180,1),
+      actor('pyae','wood-pyae',lerp(1053,1135,approach(t,38,40)),400,150,-1,82*approach(t,38,40),t>38&&t<40),
+      actor('mother','mother',543,418,155,1),
+      actor('maya','maya',lerp(729,1180,door),lerp(470,318,door),lerp(167,118,door),door?1:-1,475*door,door>0),
+      actor('kan','kan',lerp(830,1183,leave)-54*fetch*(1-leave),lerp(548,316,leave)-8*fetch*(1-leave),lerp(131,93,leave),leave?1:-1,55*fetch+460*leave,(t>22.7&&t<25.3)||leave>0)
+    ];
+    const leaving=a=>a.id==='maya'?door:a.id==='kan'?leave:0;
+    return positions.filter(a=>leaving(a)<.996);
+  }
+  const trailFloor=x=>620-.304*x;
+  function trail(t){
+    const up=progress(t,0,7.9),nextStep=progress(t,20.8,24),gx=lerp(-75,248,progress(t,2.4,7.2))-405*progress(t,15.7,18.9);
+    const kx=lerp(206,574,up)+657*nextStep;
+    const mx=390+Math.min(t,9.3)*63+Math.max(0,t-9.3)*20,kh=141;
+    const maya=actor('maya','maya',mx,trailFloor(mx)-11,clamp(184-mx*.051,110,170),1,mx-390,true);
+    const kan=actor('kan','kan',kx,trailFloor(kx)+6,kh,nextStep||t<18.35?1:-1,kx-206,t<7.9||nextStep>0,nextStep?'run':'walk');
+    kan.gather=approach(t,8.44,8.94)*(1-approach(t,15.8,17.1));
+    if(kan.gather){kan.action='gather-pasoe';kan.speed=0;}
+    kan.glance=t>=18.35&&t<20.8;
+    const guard=actor('royal','trail-'+(t>=15.7?'fright':'guard'),gx,trailFloor(gx)+5,159,t<15.7?1:-1,
+      (gx+75)*(t<15.7?1:-1),(t>2.4&&t<7.2)||(t>=15.7&&t<18.9),t>=15.7?'run':'walk');
+    if(t>7.05&&t<9.25){guard.action='throw';guard.toss=progress(t,7.05,9.25);}
+    return [maya,kan,...(t>2.35&&t<18.95?[guard]:[])];
+  }
+  function pouch(x,y,h){
+    ctx.save();ctx.translate(x,y);ctx.scale(h/29,h/29);ctx.lineWidth=1.6;ctx.strokeStyle='#66421d';
+    ctx.beginPath();ctx.moveTo(-3,-22);ctx.bezierCurveTo(-22,-3,-13,3,0,2);
+    ctx.bezierCurveTo(17,3,16,-8,4,-22);ctx.lineTo(7,-27);ctx.lineTo(-7,-27);ctx.closePath();
+    const fill=ctx.createLinearGradient(-12,0,12,0);fill.addColorStop(0,'#97703b');fill.addColorStop(.45,'#edd6a1');fill.addColorStop(1,'#ad864c');
+    ctx.fillStyle=fill;ctx.fill();ctx.stroke();ctx.strokeStyle='#795324';ctx.beginPath();ctx.moveTo(-5,-21);ctx.lineTo(5,-21);ctx.stroke();ctx.restore();
+  }
+  function blade(x,y,angle,size=1){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);
+    ctx.lineWidth=1.4;ctx.strokeStyle='#2a2933';ctx.fillStyle='#d9e2e9';
+    ctx.beginPath();ctx.moveTo(-3,-4);ctx.lineTo(29,-1);ctx.lineTo(36,-3);ctx.quadraticCurveTo(20,7,-3,4);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(2,-2);ctx.lineTo(26,0);ctx.stroke();
+    ctx.fillStyle='#603d29';ctx.fillRect(-15,-2.5,14,5);ctx.fillStyle='#e5bc6a';ctx.fillRect(-4,-6,3,12);ctx.fillRect(-15,-3,2,6);ctx.restore();
+  }
+  // Fixed to an exposed bough in the backdrop, then free to fall and roll down the trail.
+  const bough={x:800,y:185},hang={x:800,y:237},hitTime=9.45,release=8.16;
+  function hivePosition(t){
+    if(t<hitTime)return {...hang,angle:0};
+    if(t<9.92){const k=progress(t,hitTime,9.92);return {x:hang.x+4*Math.sin(k*11),y:hang.y,angle:.16*Math.sin(k*11)};}
+    if(t<10.78){const k=progress(t,9.92,10.78);return {x:lerp(800,781,k),y:lerp(hang.y,trailFloor(781)-25,k*k),angle:-.6*k};}
+    const k=progress(t,10.78,13.52),walk=k*(2-k),x=lerp(781,288,walk);
+    return {x,y:trailFloor(x)-25-27*Math.abs(Math.sin(k*3*Math.PI))*(1-k),angle:-.6-15.3*walk};
+  }
+  function nest(t){
+    const n=hivePosition(t);
+    if(t<9.92){
+      ctx.beginPath();ctx.moveTo(bough.x-2,bough.y-2);ctx.quadraticCurveTo(796,204,n.x,n.y-21);
+      ctx.lineWidth=5;ctx.strokeStyle='#493928';ctx.stroke();ctx.strokeStyle='#b09b65';ctx.lineWidth=1.3;ctx.stroke();
+    }
+    if(t>=9.92)shadow(n.x,trailFloor(n.x),Math.max(8,24-(trailFloor(n.x)-n.y-25)*.08));
+    ctx.save();ctx.translate(n.x,n.y);ctx.rotate(n.angle);ctx.lineWidth=1.6;
+    for(let i=0;i<7;i++){
+      const w=[11,18,23,25,24,20,12][i],y=-24+i*7;
+      const grad=ctx.createLinearGradient(-w,0,w,0);
+      grad.addColorStop(0,'#805023');grad.addColorStop(.38,'#e5b459');grad.addColorStop(.62,'#cb9343');grad.addColorStop(1,'#865123');
+      ellipse(0,y,w,7.6,grad,'#735020');
+    }
+    ellipse(7,6,6,4,'#402917');ctx.restore();
+    if(t>=hitTime&&t<9.92)blade(n.x-25,n.y+1,-.3,.7);
+  }
+  function sash(a,t){
+    const loose=approach(t,6.9,8.35)*(1-approach(t,14.8,16.3));if(!loose)return;
+    const length=11+29*loose, x=a.x+a.h*(.045+.12*a.gather),y=a.y-a.h*(.32-.10*a.gather);
+    ctx.save();ctx.translate(x,y);ctx.rotate(-.16-.22*a.gather);
+    ctx.beginPath();ctx.moveTo(-3,0);ctx.bezierCurveTo(10,12,-1,length*.7,13,length);
+    ctx.lineTo(23,length-3);ctx.bezierCurveTo(6,length*.65,15,9,4,0);ctx.closePath();
+    ctx.fillStyle='#71732f';ctx.fill();ctx.strokeStyle='#c0a258';ctx.lineWidth=1.4;ctx.stroke();ctx.restore();
+  }
+  function surprise(a,t){
+    const x=a.x+a.h*.1,y=a.y-a.h*.86;
+    ctx.save();ctx.translate(x,y);ctx.lineWidth=2.4;ctx.strokeStyle='#493120';ctx.fillStyle='#ffe099';
+    for(const [dx,dy,r] of [[11,-12,-.3],[19,-3,.15],[20,7,.45]]){
+      ctx.save();ctx.translate(dx,dy);ctx.rotate(r);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(12,-5);ctx.lineTo(11,-1);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    }
+    ctx.font='bold 35px Georgia';ctx.lineWidth=4;ctx.strokeText('?',-3,-30);ctx.fillText('?',-3,-30);ctx.restore();
+  }
+  function swarm(t){
+    const nest=hivePosition(14),k=approach(t,14.8,16.6);
+    const retreat=progress(t,15.7,18.9);
+    const guardX=248-405*retreat;
+    const cx=lerp(nest.x,guardX+38,k),cy=lerp(nest.y,trailFloor(guardX)-117,k);
+    if(t<=14.8||t>19.1)return;
+    for(let i=0;i<30;i++){
+      const born=progress(t,14.8+i*.018,15.7+i*.018);if(!born)continue;
+      const r=(17+(i*19)%43)*born,a=t*(3+(i%4)*.44)+i*2.4;
+      const x=cx+Math.cos(a)*r,y=cy+Math.sin(a*1.29)*r*.68;
+      ctx.save();ctx.translate(x,y);ctx.rotate(.25*Math.cos(a));ctx.scale(.85,.85);
+      ellipse(-1,-2.7,2.5,1.6+Math.abs(Math.sin(t*29+i))*2,'#e7f6ffe0');ellipse(1,0,4,2.4,'#f5c445','#392a19');
+      ctx.fillStyle='#493119';ctx.fillRect(0,-2,1.6,4);ellipse(4,0,1.9,1.8,'#3b2d22');ctx.restore();
+    }
+  }
+  function trailProps(t,cast){
+    const g=cast.find(a=>a.id==='royal'),kan=cast.find(a=>a.id==='kan');
+    if(kan && kan.gather<.5)sash(kan,t);
+    if(g&&t<release){
+      const hand=g.hand||[g.x+18,g.y-g.h*.44];
+      blade(hand[0],hand[1],t<7.05?-.8:-.8-1.2*Math.sin(Math.PI*progress(t,7.05,release)),.75);
+    }
+    if(t>=release&&t<hitTime){
+      const k=progress(t,release,hitTime);
+      // Evaluate the thrower's actual joint at release, including when the player skips ahead.
+      const releasePose=poseFor('trail-guard','throw',0,0,0,progress(release,7.05,9.25));
+      const hand=releasePose?.hand||[.14,-.48],x0=248+159*hand[0],y0=trailFloor(248)+5+159*hand[1];
+      const x=lerp(x0,hang.x-17,k),y=lerp(y0,hang.y,k)-10*Math.sin(Math.PI*k);
+      const angle=Math.atan2(hang.y-y0,hang.x-x0);
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+      const streak=ctx.createLinearGradient(-51,0,-8,0);streak.addColorStop(0,'#ffe9a800');streak.addColorStop(1,'#fff0a8cb');
+      ctx.fillStyle=streak;ctx.fillRect(-51,-1.5,43,3);ctx.restore();blade(x,y,angle,.87);
+    }
+    if(t>=hitTime&&t<hitTime+.22){
+      const k=progress(t,hitTime,hitTime+.22);ctx.strokeStyle='rgba(255,231,145,'+(1-k)+')';ctx.lineWidth=3;
+      for(let i=0;i<7;i++){const a=i*.897;ctx.beginPath();ctx.moveTo(hang.x+Math.cos(a)*(19+k*10),hang.y+Math.sin(a)*(19+k*10));
+        ctx.lineTo(hang.x+Math.cos(a)*(31+k*12),hang.y+Math.sin(a)*(31+k*12));ctx.stroke();}
+    }
+    if(g&&t>13.52&&t<15.7)surprise(g,t);
+    swarm(t);
+  }
+  function dialogue(cue,cast){
+    if(cue!==lastLine){
+      lastLine=cue;line.hidden=!cue;
+      if(cue){line.firstElementChild.textContent=names[cue[2]];line.lastElementChild.textContent=cue[3];}
+    }
+    if(!cue)return;
+    const a=cast.find(a=>a.id===cue[2]);if(!a)return;
+    const width=line.offsetWidth/(canvas.clientWidth||1)*100;
+    const anchor=a.x/12.8, center=clamp(anchor,width/2+2,98-width/2);
+    line.style.left=center+'%';line.style.top=clamp((a.y-a.h-20)/7.2,26,78)+'%';
+    line.style.setProperty('--tail',clamp(50+(anchor-center)/Math.max(1,width)*100,8,90)+'%');
+  }
+  function render(){
+    world();const t=clock,scene=scenes[part],cue=scene.lines.find(l=>t>=l[0]&&t<l[1])||null;
+    const cast=[bridge,hut,trail][part](t);
+    if(part===2)nest(t);
+    if(part===1&&t<25){
+      pouch(766,548,26);pouch(786,550,23);
+    }
+    for(const a of cast.sort((a,b)=>a.y-b.y)){
+      if(cue?.[2]===a.id&&!a.speed&&!a.glance){a.action='speak';a.cycles=t*.62;}
+      drawActor(a);
+      if(part===0&&a.id==='royal0'){
+        const x=a.x+a.h*.20,y=a.y-a.h*.61;
+        ctx.lineWidth=5;ctx.strokeStyle='#765032';ctx.beginPath();ctx.moveTo(x-8,y+26);ctx.lineTo(x,y);ctx.stroke();
+        const flicker=2*Math.sin(t*13);ellipse(x,y-6,5,9+flicker,'#f5943b');ellipse(x+1,y-4,2.5,6,'#ffe897');
+      }
+      if(part===1&&a.id==='kan'&&t>=25){
+        pouch(a.x-13,a.y-a.h*.17,a.h*.17);pouch(a.x+12,a.y-a.h*.16,a.h*.15);
+      }
+    }
+    if(part===2)trailProps(t,cast);
+    dialogue(cue,cast);
+  }
+  function select(index,time=0){
+    part=index;clock=time;prior=0;picker.selectedIndex=index;title.textContent=scenes[index].title;
+    canvas.setAttribute('aria-label',scenes[index].title);lastLine=undefined;render();
+  }
+  function finish(){
+    if(!complete)return;
+    const after=complete;complete=null;cancelAnimationFrame(frame);dialog.close();after();
+  }
+  function step(now){
+    if(!complete||!ready)return;
+    if(!paused&&!document.hidden){
+      if(prior)clock+=(now-prior)/1000;
+      if(clock>=scenes[part].duration){
+        if(part===scenes.length-1){finish();return;}
+        select(part+1);
+      }
+      render();
+    }
+    prior=now;frame=requestAnimationFrame(step);
+  }
+  function setPaused(value){
+    paused=value;prior=0;pause.textContent=paused?tr('Resume','ဆက်ကြည့်ရန်'):tr('Pause','ခေတ္တရပ်');
+  }
+  function forward(){
+    if(!ready)return;
+    const stops=part===2?[2.4,7.05,8.16,9.45,10.78,13.54,14.81,15.71,18.37,20.8]:scenes[part].lines.map(l=>l[0]);
+    const to=stops.find(s=>s>clock+.12);
+    if(to!==undefined){clock=to+.01;prior=0;render();}
+    else if(part<2)select(part+1);else finish();
+  }
+  picker.onchange=()=>{if(ready)select(picker.selectedIndex);};next.onclick=forward;
+  pause.onclick=()=>setPaused(!paused);skip.onclick=finish;
+  dialog.addEventListener('cancel',e=>{e.preventDefault();finish();});
+  document.addEventListener('visibilitychange',()=>{prior=0;});
+  window.addEventListener('resize',()=>{if(complete&&ready)render();});
+  if(my){dialog.lang='my';picker.previousElementSibling.textContent='ဇာတ်ဝင်ခန်း ရွေးချယ်ရန်';}
+  [...picker.options].forEach((option,i)=>option.textContent=scenes[i].title);
+  skip.textContent=tr('Skip to battle','တိုက်ပွဲသို့');next.textContent=tr('Next','ရှေ့သို့');
+  const loading=dialog.querySelector('.opening-loading');
+  function play(after){
+    cancelAnimationFrame(frame);complete=after;ready=false;paused=false;clock=0;part=0;lastLine=null;
+    title.textContent=scenes[0].title;picker.selectedIndex=0;line.hidden=true;
+    loading.hidden=false;loading.textContent=tr('Entering the village…','ရွာထဲသို့ ဝင်နေသည်…');
+    dialog.querySelector('.opening-stage').style.backgroundImage="url('assets/game/village-opening/bridge.webp')";
+    picker.disabled=next.disabled=pause.disabled=true;setPaused(false);if(!dialog.open)dialog.showModal();
+    load().then(()=>{
+      if(complete!==after)return;
+      ready=true;loading.hidden=true;picker.disabled=next.disabled=pause.disabled=false;
+      select(0);frame=requestAnimationFrame(step);
+    });
+  }
+  return {play};
+})();

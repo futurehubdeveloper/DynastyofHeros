@@ -53,9 +53,9 @@ const PalaceMotion = (() => {
   }
 
   function draw(ctx, id, height, motion = {}) {
-    const rig = cast?.[id];
-    if (!rig || !height) return false;
     const solid = typeof PalaceModels !== 'undefined' && PalaceModels.get(id);
+    const rig = cast?.[id] || solid;
+    if (!rig || !height) return false;
     if (solid && typeof PalaceWalker !== 'undefined') {
       const resting=!motion.amount && !motion.rise && motion.throwProgress===undefined &&
         (!motion.action || motion.action==='listen' || motion.action==='walk' || motion.action==='run');

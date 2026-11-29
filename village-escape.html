@@ -4,7 +4,12 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#1b1817"><title>Escape from the Village · Dynasty of Heroes Tactics</title>
   <link rel="stylesheet" href="village-escape.css?v=slip-poses">
-  <script defer src="village-battle.js?v=rush-lanes"></script><script defer src="village-escape.js?v=slip-poses"></script>
+  <link rel="stylesheet" href="village-opening.css">
+  <script defer src="palace-walker.js?v=trail-kneel"></script>
+  <script defer src="palace-models.js?v=village-cast" data-cast="wood-general,wood-tint,wood-pyae,maya,mother,kan,patrol,trail-guard,trail-fright,trail-kan-kneel"></script>
+  <script defer src="palace-motion.js?v=village-cast"></script>
+  <script defer src="village-opening.js"></script>
+  <script defer src="village-battle.js?v=rush-lanes"></script><script defer src="village-escape.js?v=three-scenes"></script>
 </head>
 <body>
 <main class="mission">
@@ -39,6 +44,21 @@
     <div class="outcome" id="outcome" hidden><div><small>Escape from the Village</small><h2 id="resultTitle"></h2><p id="resultBody"></p><button id="replay">Play again</button><a href="game.html">Game page</a></div></div>
   </div>
   <div class="battle-footer"><div class="status"><small>Battle log</small><p id="message" aria-live="polite"></p></div><div class="roster" id="roster" aria-label="Inspect units"></div><button id="endTurn">End turn</button></div>
+  <dialog id="villageOpening" aria-labelledby="openingTitle">
+    <div class="opening-frame">
+      <div class="opening-stage">
+        <canvas id="openingMap" width="1280" height="720" aria-label="Village story map"></canvas>
+        <header class="opening-heading"><small id="openingChapter">Village Escape</small><h2 id="openingTitle">The village bridge</h2></header>
+        <p class="opening-loading" role="status">Entering the village…</p>
+        <div class="opening-line" aria-live="polite" aria-atomic="true" hidden><strong></strong><span></span></div>
+      </div>
+      <footer class="opening-controls">
+        <label><span class="opening-sr">Choose a scene</span><select id="openingScene"><option>The bridge</option><option>Inside the hut</option><option>The mountain path</option></select></label>
+        <button id="openingPause" type="button">Pause</button><button id="openingNext" type="button">Next</button>
+        <button id="openingSkip" type="button">Skip to battle</button>
+      </footer>
+    </div>
+  </dialog>
   <dialog id="missionBriefing" aria-labelledby="villageMissionTitle">
     <header><small>✦ Dynasty of Heroes — Tactics ✦</small><h2 id="villageMissionTitle">Escape from the Village</h2></header>
     <p>General Min Sithu steps out of the hut with his sons, Nga Tint and Nga Pyae Wa. The Royal Commander blocks their path, and three soldiers are closing in from behind.</p>
@@ -48,7 +68,7 @@
       <section><strong>◆ Tactics</strong><p>Use the open lanes to flank the guards. Each relative can move up to three tiles and take one action per round, in either order.</p></section>
       <section><strong>◆ Controls</strong><p>Select a relative. Choose Move to reveal reachable squares, or choose an attack and tap a marked target. End Turn lets the guards respond.</p></section>
     </div>
-    <button id="beginVillage" type="button" autofocus>⚔ Begin Mission</button>
+    <button id="beginVillage" type="button" autofocus>⚔ Begin Mission</button> <button id="watchVillageOpening" type="button">Replay story</button>
   </dialog>
   <dialog id="brief"><h2>Field guide</h2>
     <details class="reaction-preview"><summary>Preview slip reactions</summary>

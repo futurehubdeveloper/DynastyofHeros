@@ -1082,7 +1082,7 @@ async function gateEnding(session) {
   gateScene='';
   get('gateTalk').hidden=true;
 }
-function start() {
+function start(withOpening = false) {
   slipSpeech.hidden=true;
   choosingSkill=false;
   advanceDialogue?.(true); advanceDialogue=null; gateScene='';
@@ -1098,8 +1098,15 @@ function start() {
   }
   showStatus('The level-60 commander holds the entrance. Escape with all three relatives or defeat all six enemies.');
   display();
-  if(!get('missionBriefing').open) get('missionBriefing').showModal();
+  if(withOpening === true) playVillageOpening();
+  else if(!get('missionBriefing').open) get('missionBriefing').showModal();
 }
+function playVillageOpening() {
+  const briefing=get('missionBriefing');
+  if(briefing.open) briefing.close();
+  VillageOpening.play(() => { if(!briefing.open) briefing.showModal(); });
+}
+get('watchVillageOpening').onclick=playVillageOpening;
 get('missionBriefing').addEventListener('cancel',event=>event.preventDefault());
 get('beginVillage').onclick=async ()=>{
   const session=battle;
@@ -1158,4 +1165,4 @@ field.addEventListener('keydown',e=>{
 document.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>setMode(b.dataset.command));
 get('guide').onclick=()=>get('brief').showModal();get('closeGuide').onclick=()=>get('brief').close();
 get('endTurn').onclick=endTurn;get('restart').onclick=start;get('replay').onclick=start;
-start();
+start(true);
