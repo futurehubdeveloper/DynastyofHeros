@@ -7,8 +7,12 @@ const soldierLevel = 45;
 const orderChance = .5;
 const chopCriticalChance = .2;
 const specialMove = { commander: 'Cross Slash', tint: 'Mighty Chop', pyae: 'Triple Thrust', guard: 'Double Thrust' };
-function villageSkillName(unit, hand = unit.nextHook) {
-  if (unit.id === 'general') return hand === 'right' ? 'Nyar Wike Let Thee' : 'Bal Wike Let Thee';
+function villageSkillName(unit, technique = unit.nextHook) {
+  if (technique==='backKick') return 'Khon Hle Nauk Kan';
+  if (unit.id === 'general') {
+    const hand=technique===true ? unit.nextHook : technique;
+    return hand==='right' ? 'Nyar Wike Let Thee' : 'Bal Wike Let Thee';
+  }
   return specialMove[unit.model];
 }
 function strikeCount(unit, skill) {
@@ -30,25 +34,26 @@ function villageUnit(id, name, model, level, rank, weapon, x, y, facing = 1) {
     get maxHp() { return 10 * this.level * ranks[this.rank]; },
     get maxMp() { return 10 * this.level * ranks[this.rank]; },
     get str() { return Math.round(5 * this.level * ranks[this.rank] * (this.valor ? 1.1 : 1)); },
-    get def() { return this.str; },
+    get def() { return this.defending ? Math.round(this.str * 1.3) : this.str; },
     enemy: model === 'guard' || model === 'commander',
-    moved: false, acted: false, escaped: false, valor: false, dazed: false };
+    moved: false, acted: false, defending: false, escaped: false, valor: false, dazed: false };
 }
 function damageAtPower(attacker, target, multiplier) {
   const strength = attacker.str;
   return Math.max(1, Math.floor(multiplier * strength * strength / (strength + target.def)));
 }
 function villageDamage(attacker, target, skill = false) {
+  if (skill==='backKick') return damageAtPower(attacker,target,2);
   const power = skill && attacker.id === 'tint' ? 2 : skill && attacker.id === 'general' ? 1.5 : 1;
   return damageAtPower(attacker, target, power);
 }
 function inReach(unit, target, skill = false) {
   const d = distance(unit, target);
-  if (skill && unit.model==='commander') return d>=1 && d<=2 && (unit.x===target.x || unit.y===target.y);
+  if (skill==='backKick' || (skill && unit.model==='commander')) return d>=1 && d<=2 && (unit.x===target.x || unit.y===target.y);
   return d === 1 || (unit.weapon === 'Spear' && d === 2 && (unit.x === target.x || unit.y === target.y));
 }
 const moveRange = unit => unit.enemy ? 2 : 3;
-const skillCost = unit => Math.ceil(unit.maxMp * .15);
+const skillCost = (unit, technique = true) => Math.ceil(unit.maxMp * (technique==='backKick' ? .2 : .15));
 
 const wellTile = {x: 8, y: 5};
 const wetTile = (x, y) => distance({x,y}, wellTile) === 1;
@@ -58,8 +63,8 @@ class VillageBattle {
     this.random = random;
     this.family = [
       villageUnit('general', 'General Min Sithu', 'general', 54, 'Legend', 'Fists', 7, 4),
-      villageUnit('tint', 'Nga Tint', 'tint', 32, 'Epic', 'Sword', 8, 3),
-      villageUnit('pyae', 'Nga Pyae Wa', 'pyae', 24, 'Master', 'Spear', 8, 6)
+      villageUnit('tint', 'Nga Tint', 'tint', 42, 'Epic', 'Sword', 8, 3),
+      villageUnit('pyae', 'Nga Pyae Wa', 'pyae', 34, 'Master', 'Spear', 8, 6)
     ];
     this.family[0].nextHook = 'left';
     this.commander = villageUnit('commander', 'Royal Commander', 'commander', 60, 'Legend', 'Sword', 14, 1, -1);
@@ -123,13 +128,14 @@ class VillageBattle {
   }
   strike(unit, target, skill = false) {
     if (!this.canAct(unit) || unit.acted || !standing(target) || unit.enemy === target.enemy || !inReach(unit, target, skill)) return null;
-    if (skill && unit.mp < skillCost(unit)) return null;
-    if (skill) unit.mp -= skillCost(unit);
+    if (skill==='backKick' && unit.id!=='general') return null;
+    if (skill && unit.mp < skillCost(unit,skill)) return null;
+    if (skill) unit.mp -= skillCost(unit,skill);
     unit.acted = true;
     unit.facing = target.x === unit.x ? (target.y > unit.y ? 1 : -1) : Math.sign(target.x - unit.x);
     const critical = skill && unit.id === 'tint' && this.random() < chopCriticalChance;
     const damage = critical ? damageAtPower(unit, target, 5) : villageDamage(unit, target, skill);
-    const hookHand = skill && unit.id === 'general' ? unit.nextHook : null;
+    const hookHand = skill===true && unit.id === 'general' ? unit.nextHook : null;
     if (hookHand) unit.nextHook = hookHand === 'left' ? 'right' : 'left';
     const count = strikeCount(unit, skill);
     const hits = [];
@@ -142,6 +148,12 @@ class VillageBattle {
     if (dazed) target.dazed = true;
     this.checkResult();
     return { hits, critical, dazed, hookHand };
+  }
+  defend(unit) {
+    if (!this.canAct(unit) || unit.acted) return false;
+    unit.acted = true;
+    unit.defending = true;
+    return true;
   }
   castValor(unit) {
     if (unit.id !== 'general' || !this.canAct(unit) || unit.acted || this.turn < this.valorReady) return false;
@@ -190,8 +202,8 @@ class VillageBattle {
   crossSlashReady(unit) {
     return unit===this.commander && this.crossSlashNext && unit.mp>=skillCost(unit);
   }
-  targets(unit) {
-    return (unit.enemy ? this.family : this.guards).filter(target => standing(target) && inReach(unit, target, this.crossSlashReady(unit)));
+  targets(unit, technique = this.crossSlashReady(unit)) {
+    return (unit.enemy ? this.family : this.guards).filter(target => standing(target) && inReach(unit, target, technique));
   }
   guardDestination(guard) {
     if (this.targets(guard).length) return null;
@@ -210,7 +222,7 @@ class VillageBattle {
     if (this.result || this.phase !== 'family') return false;
     this.family.forEach(hero=>{hero.dazed=!!hero.slipDaze; hero.slipDaze=false;});
     this.phase = 'guards';
-    this.guards.forEach(u => { u.moved = false; u.acted = false; });
+    this.guards.forEach(u => { u.moved = false; u.acted = false; u.defending = false; });
     return true;
   }
   nextRound() {
@@ -219,6 +231,6 @@ class VillageBattle {
     this.guards.forEach(guard => { guard.dazed = !!guard.slipDaze; guard.slipDaze = false; });
     if (this.turn >= this.valorReady) this.family.forEach(ally => { ally.valor = false; });
     this.phase = 'family';
-    this.family.forEach(u => { u.moved = false; u.acted = false; });
+    this.family.forEach(u => { u.moved = false; u.acted = false; u.defending = false; });
   }
 }

@@ -5,7 +5,43 @@ const art = 'assets/game/village/';
 const models = ['general','tint','pyae','guard','commander'];
 const portraitPath = unit => unit.model === 'commander' ? 'assets/portraits/royal-commander.webp' : art+unit.model+'.webp';
 const sprites = new Map();
+const silhouettes = new WeakMap();
+const unitHeight = {general:87, tint:86, pyae:83, guard:91, commander:98};
+// Visible source rectangles and the center of the planted feet in each original pose.
+// Each row gives source x, y, width, height and foot x relative to that rectangle.
+const poseFrames = {
+  'commander-backhand': [32, 14, 337, 351, 154],
+  'commander-hit': [4, 15, 351, 359, 143],
+  'commander-kneel': [42, 1, 198, 205, 98],
+  'commander-warCry': [9, 1, 359, 382, 184],
+  'commander': [0, 97, 248, 347, 135],
+  'general-def': [0, 0, 294, 360, 165],
+  'tint-def': [0, 0, 316, 360, 167],
+  'pyae-def': [0, 0, 322, 360, 144],
+  'guard-def': [0, 0, 369, 360, 156],
+  'commander-def': [0, 0, 306, 360, 165],
+  'general-kick-turn': [0, 0, 312, 360, 171],
+  'general-kick-heel': [0, 0, 430, 354, 213],
+  'general-hit': [2, 1, 353, 382, 163],
+  'general-hook-left': [2, 1, 302, 382, 155],
+  'general-hook-right': [1, 1, 261, 382, 150],
+  'general-kneel': [2, 15, 207, 242, 104],
+  'general-valor': [2, 1, 285, 382, 152],
+  'general': [2, 54, 258, 389, 152],
+  'guard-hit': [0, 0, 360, 271, 118],
+  'guard-kneel': [47, 28, 219, 175, 108],
+  'guard': [4, 34, 298, 429, 133],
+  'pyae-hit': [0, 0, 359, 309, 124],
+  'pyae-kneel': [40, 16, 215, 243, 104],
+  'pyae': [2, 91, 333, 354, 148],
+  'tint-hit': [1, 0, 359, 328, 127],
+  'tint-kneel': [25, 12, 207, 244, 125],
+  'tint': [20, 50, 294, 392, 162],
+  'well': [43, 1, 161, 216, 75]
+};
+
 const wellImage = new Image();
+wellImage.dataset.pose = 'well';
 wellImage.onload = () => { if (battle) paint(); };
 wellImage.src = art + 'well.webp';
 const renderScale = 2;
@@ -18,21 +54,27 @@ let statusFrame = 0;
 const fmt = n => n.toLocaleString('en-US');
 let battle, selected, inspected, mode, busy, cursor, keyboard = false;
 let visual = null;
+let choosingSkill = false;
+function aimedSkill() {
+  return mode==='backKick' ? 'backKick' : mode==='skill';
+}
 for (const model of models) {
   for (const suffix of ['', '-hit']) {
     const key = model + suffix, img = new Image();
+    img.dataset.pose=key;
     img.onload = () => { if (battle) paint(); };
     img.src = art + key + '.webp';
     sprites.set(key, img);
   }
 }
-for(const key of ['commander-backhand','general-kneel','tint-kneel','pyae-kneel','guard-kneel','commander-kneel','general-valor','general-hook-left','general-hook-right','commander-warCry']){
+for(const key of [...models.map(model=>model+'-def'),'general-kick-turn','general-kick-heel','commander-backhand','general-kneel','tint-kneel','pyae-kneel','guard-kneel','commander-kneel','general-valor','general-hook-left','general-hook-right','commander-warCry']){
   const img=new Image();
+  img.dataset.pose=key;
   img.onload=()=>{if(battle) paint();};
   img.src=art+key+'.webp';
   sprites.set(key,img);
 }
-function project(x, y) { return { x: 200 + 52*x + 18*y, y: 391 - 9.7*x + 25.4*y }; }
+function project(x, y) { return { x: 179 + 51*x + 20*y, y: 397 - 14.5*x + 27*y }; }
 function tilePath(x,y) {
   const corners = [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]];
   const path = new Path2D();
@@ -75,11 +117,16 @@ function actorPosition(u) {
 }
 function pose(u) {
   const p=actorPosition(u);
-  let hit=false, rotation=0;
+  let hit=false, rotation=0, lift=0;
   if (visual?.kind === 'strike') {
     const {attacker,target,t,skill}=visual, a=project(attacker.x,attacker.y), b=project(target.x,target.y);
     const dx=b.x-a.x, dy=b.y-a.y;
-    if (attacker===u && visual.hookHand) {
+    if (attacker===u && skill==='backKick') {
+      const flight=Math.max(0,Math.min(1,(t-.12)/.72));
+      const leap=Math.sin(Math.PI*flight);
+      lift=30*leap;
+      p.x+=dx*.63*leap; p.y+=dy*.63*leap-lift;
+    } else if (attacker===u && visual.hookHand) {
       const load = Math.sin(Math.PI*Math.min(1,t/.35));
       const swing = Math.sin(Math.PI*Math.max(0,Math.min(1,(t-.25)/.64)));
       const side = visual.hookHand==='left' ? -1 : 1;
@@ -112,31 +159,73 @@ function pose(u) {
       p.x+=Math.sign(dx || 1)*(finisher?16:10)*recoil; p.y-=(finisher?7:4)*recoil;
     }
   }
-  return {p,hit,rotation};
+  return {p,hit,rotation,lift};
+}
+// The same source pixels drive the sprite, its cast shadow and pointer hit testing.
+function spriteMask(img) {
+  if (silhouettes.has(img)) return silhouettes.get(img);
+  const [x,y,w,h]=poseFrames[img.dataset.pose];
+  const surface=document.createElement('canvas');
+  surface.width=w; surface.height=h;
+  const brush=surface.getContext('2d');
+  brush.drawImage(img,x,y,w,h,0,0,w,h);
+  const pixels=brush.getImageData(0,0,w,h).data;
+  brush.globalCompositeOperation='source-in';
+  brush.fillStyle='#382a20'; brush.fillRect(0,0,w,h);
+  const mask={surface,pixels};
+  silhouettes.set(img,mask);
+  return mask;
+}
+function groundShadow(img,p,height,facing) {
+  const [, ,w,h,foot]=poseFrames[img.dataset.pose], scale=height/h;
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  ctx.transform(facing,0,.39,-.16,0,0);
+  ctx.globalAlpha=.31;
+  ctx.drawImage(spriteMask(img).surface,-foot*scale,-height,w*scale,height);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(p.x,p.y-.5); ctx.scale(height*.24,3.5);
+  const contact=ctx.createRadialGradient(0,0,0,0,0,1);
+  contact.addColorStop(0,'#35281eb3');contact.addColorStop(1,'#35281e00');
+  ctx.fillStyle=contact;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 function drawUnit(u) {
-  const {p,hit,rotation}=pose(u), active=selected===u && !u.enemy;
+  const {p,hit,rotation,lift}=pose(u), active=selected===u && !u.enemy;
   const color=u===battle.commander?'#ffce69':u.enemy?'#ee7666':active?'#a5f4ff':'#8ed7ef';
-  ring(p,19,6,color,'#22130f70',active?3:1.5);
   let img=sprites.get(u.model+(hit?'-hit':''));
   if(hit && u.model==='commander' && visual.skill && visual.hitIndex===1) img=sprites.get('commander-backhand');
   if (hit && visual.hookHand) {
     const hook = sprites.get('general-hook-'+visual.hookHand);
     if (hook.naturalWidth) img=hook;
   }
+  const kicking=visual?.kind==='strike' && visual.attacker===u && visual.skill==='backKick';
+  if(kicking && visual.t>.12 && visual.t<.84) {
+    const extended=visual.t>.39 && visual.t<.68;
+    const next=sprites.get(extended?'general-kick-heel':'general-kick-turn');
+    if(next.naturalWidth) img=next;
+  }
   const kneeling=gateScene==='defeat' ? !u.enemy : gateScene && u.enemy;
+  const guarding=u.defending && !gateScene && !(visual?.kind==='move' && visual.unit===u);
+  if(guarding && sprites.get(u.model+'-def').naturalWidth) img=sprites.get(u.model+'-def');
   if(kneeling) img=sprites.get(u.model+'-kneel');
   const commandPose=visual?.unit===u && (visual.kind==='valor' || visual.kind==='order');
   if(commandPose && visual.t>.12 && visual.t<.92){
     const alternate=sprites.get(visual.kind==='order'?'commander-warCry':u.model+'-'+visual.kind);
     if(alternate?.naturalWidth) img=alternate;
   }
-  const h=(u.model === 'commander' ? 74 : u.model === 'general' ? 66 : 64) * (kneeling ? .75 : hit ? .91 : 1);
+  const h=unitHeight[u.model] * (kneeling ? .72 : guarding ? .89 : hit ? .9 : 1);
   if (img.complete && img.naturalWidth) {
-    const w=h*img.naturalWidth/img.naturalHeight;
-    ctx.save(); ctx.translate(p.x,p.y); ctx.scale(gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing,1);
+    const [sx,sy,sw,sh,foot]=poseFrames[img.dataset.pose];
+    const w=h*sw/sh, facing=gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing;
+    groundShadow(img,{x:p.x,y:p.y+lift},h,facing);
+    ctx.save(); ctx.translate(p.x,p.y); ctx.scale(facing,1);
     if (visual?.kind === 'slip' && visual.unit === u) {
       ctx.rotate(1.35 * Math.min(1, visual.t*5, (1-visual.t)*5));
+    }
+    if(kicking) {
+      const windup=Math.sin(Math.PI*Math.min(1,visual.t/.12));
+      ctx.scale(1+.05*windup,1-.11*windup);
     }
     if (rotation) ctx.rotate(rotation);
     if(commandPose){
@@ -160,7 +249,7 @@ function drawUnit(u) {
       ctx.shadowColor='#ffe08c';
       ctx.shadowBlur=7+4*pulse;
     }
-    ctx.drawImage(img,-w/2,-h+2,w,h); ctx.restore();
+    ctx.drawImage(img,sx,sy,sw,sh,-foot*h/sh,-h,w,h); ctx.restore();
   } else { ctx.fillStyle=color; ctx.fillRect(p.x-6,p.y-25,12,23); }
   if(visual?.kind === 'slip' && visual.unit !== u && distance(u,visual.unit)<=3) {
     ctx.save(); ctx.textAlign='center'; ctx.font='bold 16px Georgia';
@@ -179,8 +268,10 @@ function drawUnit(u) {
   if (visual?.kind==='strike' && visual.target===u) {
     barHp=Math.max(0,visual.hpBeforeHit-(visual.t>=.46?visual.damage:0));
   }
-  ctx.fillStyle='#211812cf'; ctx.fillRect(p.x-barWidth/2-1,p.y+9,barWidth+2,4);
-  ctx.fillStyle=u.enemy?'#f27864':'#79c6a0'; ctx.fillRect(p.x-barWidth/2,p.y+10,barWidth*barHp/u.maxHp,2);
+  if (barHp<u.maxHp || active || inspected===u) {
+    ctx.fillStyle='#211812cf'; ctx.fillRect(p.x-barWidth/2-1,p.y+5,barWidth+2,4);
+    ctx.fillStyle=u.enemy?'#f27864':'#79c6a0'; ctx.fillRect(p.x-barWidth/2,p.y+6,barWidth*barHp/u.maxHp,2);
+  }
   if (active && !busy) {
     ctx.beginPath(); ctx.moveTo(p.x-5,p.y-h-8); ctx.lineTo(p.x+5,p.y-h-8); ctx.lineTo(p.x,p.y-h-2);
     ctx.closePath(); ctx.fillStyle='#fff1ac'; ctx.fill();
@@ -196,6 +287,24 @@ function impact() {
     ctx.rotate(Math.atan2(p.y-origin.y,p.x-origin.x)+(hitIndex===0?.48:-.48));
     ctx.beginPath();ctx.moveTo(-8,-22);ctx.quadraticCurveTo(22,0,-8,22);
     ctx.quadraticCurveTo(6,0,-8,-22);ctx.fillStyle='#fff1af';ctx.shadowColor='#ffce46';ctx.shadowBlur=9;ctx.fill();ctx.restore();
+  }
+  if(skill==='backKick') {
+    const base=project(attacker.x,attacker.y);
+    if(t>.12 && t<.56) {
+      const k=(t-.12)/.44, at=pose(attacker).p;
+      ctx.save();ctx.translate(at.x,at.y-27);ctx.scale(sign,1);
+      ctx.globalAlpha=Math.sin(Math.PI*k)*.8;ctx.lineCap='round';
+      ctx.strokeStyle='#ffe4a5';ctx.lineWidth=2.6;ctx.beginPath();
+      ctx.ellipse(-4,0,32,11,-.2,.4,.4+Math.PI*1.45*k);ctx.stroke();ctx.restore();
+    }
+    if(t>.78) {
+      const k=(t-.78)/.22;
+      ctx.save();ctx.fillStyle='#cbb182';ctx.globalAlpha=.55*(1-k);
+      for(const [dx,dy] of [[-22,-3],[16,-2],[-11,-7],[27,-4]]) {
+        ctx.beginPath();ctx.ellipse(base.x+dx*k,base.y+dy*k,2+5*k,1+3*k,0,0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();
+    }
   }
   const f=(t-.39)/.5;
   if (f<0 || f>1) return;
@@ -229,6 +338,12 @@ function impact() {
         ring({x:endX,y:endY},4+f*20,4+f*11,'#fff1ac','#fff1ac22');
       }
     }
+  } else if (skill==='backKick') {
+    ctx.lineWidth=3;ctx.strokeStyle='#fff1c5';ctx.lineCap='round';
+    for (let i=0;i<7;i++) {
+      const angle=i*Math.PI*2/7, reach=10+f*20;
+      ctx.beginPath();ctx.moveTo(5*Math.cos(angle),5*Math.sin(angle));ctx.lineTo(reach*Math.cos(angle),reach*Math.sin(angle));ctx.stroke();
+    }
   } else if (visual.hookHand) {
     const side=visual.hookHand==='left'?-1:1;
     ctx.scale(1,side); ctx.lineCap='round'; ctx.lineWidth=4;
@@ -244,7 +359,7 @@ function impact() {
   ctx.restore();
   ctx.save(); ctx.globalAlpha=Math.min(1,2*(1-f)); ctx.font='bold 24px Georgia';ctx.textAlign='center';ctx.lineWidth=4;
   ctx.strokeStyle='#45251b';ctx.fillStyle='#fff1bd';const label=(critical?'CRIT ':'')+'−'+fmt(damage);
-  ctx.strokeText(label,p.x,p.y-67-f*24);ctx.fillText(label,p.x,p.y-67-f*24);ctx.restore();
+  ctx.strokeText(label,p.x,p.y-unitHeight[target.model]-f*24);ctx.fillText(label,p.x,p.y-unitHeight[target.model]-f*24);ctx.restore();
 }
 function drawStatus(unit,p,height) {
   const time=reduced.matches ? 0 : performance.now()/450;
@@ -291,7 +406,7 @@ function supportAnimation() {
     } else if(kind==='order'){
       ctx.font='bold 15px Georgia';ctx.textAlign='center';ctx.fillStyle='#ffe3a0';ctx.fillText('Lv '+ally.level,p.x,y-12);
     } else if(kind==='daze'){
-      ring({x:p.x,y:p.y-66},11+9*t,4+3*t,'#ffe077','#ffb70022',2);
+      ring({x:p.x,y:p.y-unitHeight[ally.model]},11+9*t,4+3*t,'#ffe077','#ffb70022',2);
     } else {
       ctx.textAlign='center';ctx.fillStyle=kind==='potion'?'#acffcf':'#cbef88';ctx.font='bold 18px Georgia';
       ctx.fillText('+'+amount,p.x,y-12);
@@ -308,7 +423,7 @@ reduced.addEventListener('change',()=>{if(battle) paint();});
 // Put each technique over its caster. Impacts and status markers stay over the target.
 function drawActionName() {
   if(!visual) return;
-  const names={order:'Battle Frenzy',valor:'Valor',potion:'Potion',herb:'Herb',daze:'Dazed'};
+  const names={defend:'Def',order:'Battle Frenzy',valor:'Valor',potion:'Potion',herb:'Herb',daze:'Dazed'};
   const strike=visual.kind==='strike';
   const name=visual.kind==='potion'?'Potion → '+visual.targets[0].name:visual.name || names[visual.kind];
   if(!name) return;
@@ -320,7 +435,7 @@ function drawActionName() {
   ctx.font='bold 21px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
   const width=ctx.measureText(name).width+26;
   const x=Math.max(width/2+5,Math.min(1200-width/2-5,p.x));
-  const y=Math.max(18,p.y-(caster.model==='commander'?99:89));
+  const y=Math.max(18,p.y-unitHeight[caster.model]-22);
   ctx.fillStyle='#201b22ed';ctx.strokeStyle=tint;ctx.lineWidth=1.5;
   ctx.beginPath();ctx.moveTo(x-width/2,y);ctx.lineTo(x-width/2+7,y-13);
   ctx.lineTo(x+width/2-7,y-13);ctx.lineTo(x+width/2,y);ctx.lineTo(x+width/2-7,y+13);
@@ -333,32 +448,46 @@ function drawActionName() {
   }
   ctx.restore();
 }
+function drawPuddle(x,y) {
+  const p=project(x,y);
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate((x-y-4)*.077);
+  ctx.scale((x%2 ? .95 : .78)*(y%2 ? -1 : 1),y%2 ? .93 : 1.12);
+  ctx.beginPath();ctx.moveTo(-23,3);
+  ctx.bezierCurveTo(-25,-2,-13,-5,-7,-4);ctx.bezierCurveTo(-2,-3,4,-8,14,-6);
+  ctx.bezierCurveTo(24,-5,17,-2,22,0);ctx.bezierCurveTo(28,4,9,6,2,5);
+  ctx.bezierCurveTo(-6,4,-17,8,-23,3);ctx.closePath();
+  const water=ctx.createLinearGradient(0,-6,3,6);
+  water.addColorStop(0,'#756447d9');water.addColorStop(.48,'#92a093df');water.addColorStop(1,'#b3ad8bc9');
+  ctx.fillStyle=water;ctx.fill();ctx.strokeStyle='#806340ba';ctx.lineWidth=1.4;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-10,1);ctx.quadraticCurveTo(-6,2,0,0);
+  ctx.moveTo(5,-2);ctx.lineTo(10,-2.6);ctx.strokeStyle='#efeac4b3';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+}
 function paint() {
   ctx.clearRect(0,0,field.width,field.height);
-  const canChoose=!busy && !battle.result && battle.phase==='family' && standing(selected) && !selected.dazed;
+  const canChoose=!busy && !choosingSkill && !battle.result && battle.phase==='family' && standing(selected) && !selected.dazed;
   const routes=canChoose && mode==='move' && !selected.moved ? battle.routes(selected) : new Map();
-  const targets=canChoose && (mode==='attack'||mode==='skill') ? battle.targets(selected) : [];
+  const targets=canChoose && (mode==='attack'||aimedSkill()) ? battle.targets(selected,aimedSkill()) : [];
   for(let y=0;y<villageHeight;y++) for(let x=0;x<villageWidth;x++) {
     const u=battle.at(x,y), tile=tilePath(x,y), gate=isGate(x,y);
-    let fill='#251a150a', edge='#ffe1a344', width=1;
-    if(gate) {fill='#e8b13e65';edge='#ffeaad';width=2;}
-    else if(u?.enemy) {fill='#b22d286e';edge='#dc655c';}
-    else if(routes.has(squareKey(x,y))) {fill='#2580a96b';edge='#8bcbe8';width=1.6;}
+    let fill='transparent', edge='#fff3c52b', width=.65;
+    if(gate) {fill='#e8b13e45';edge='#ffeaad';width=2;}
+    else if(u?.enemy) {fill='#b22d282c';edge='#bd5d4eb3';}
+    else if(routes.has(squareKey(x,y))) {fill='#1578a640';edge='#95deecbd';width=1.3;}
     if(targets.includes(u)) {fill='#d750348f';edge='#ffe59c';width=3;}
     if(!busy && x===selected.x&&y===selected.y && standing(selected)) {edge='#d6fcff';width=3;}
     ctx.fillStyle=fill;ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.fill(tile);ctx.stroke(tile);
-    if(wetTile(x,y)) {
-      const p=project(x,y);
-      ring(p,23,8,'#815334','#80502dbb',1);
-      ring({x:p.x+3,y:p.y-1},17,5,'#a39368','#749a99c9',1);
-      ctx.fillStyle='#d5e1c1'; ctx.fillRect(p.x-6,p.y-2,9,1);
-    }
+    if(wetTile(x,y)) drawPuddle(x,y);
     if(gate) {const p=project(x,y);ctx.textAlign='center';ctx.fillStyle='#fff0b1';ctx.font='bold 23px Georgia';ctx.fillText('✦',p.x,p.y+6);}
     if(keyboard && cursor.x===x && cursor.y===y) {ctx.strokeStyle='white';ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.stroke(tile);ctx.setLineDash([]);}
   }
   const visible=battle.units.filter(u=>gateScene ? u.enemy || gateScene==='family' || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u));
   const well = project(wellTile.x,wellTile.y);
-  const drawWell = () => { if(wellImage.naturalWidth) ctx.drawImage(wellImage,well.x-26,well.y-62,52,65); };
+  const drawWell = () => {
+    if (!wellImage.naturalWidth) return;
+    const [sx,sy,sw,sh,foot]=poseFrames.well, h=67, scale=h/sh;
+    groundShadow(wellImage,well,h,1);
+    ctx.drawImage(wellImage,sx,sy,sw,sh,well.x-foot*scale,well.y-h,sw*scale,h);
+  };
   let wellDrawn=false;
   for(const u of visible.sort((a,b)=>actorPosition(a).y-actorPosition(b).y)) {
     if(!wellDrawn && actorPosition(u).y>=well.y){drawWell();wellDrawn=true;}
@@ -381,6 +510,7 @@ function display() {
   }
   get('strength').textContent=fmt(u.str);get('defense').textContent=fmt(u.def);
   const effects=[];
+  if(u.defending) effects.push('Def · +30% DEF until next turn');
   if(u.valor) effects.push('Valor · +10% STR / DEF · '+(battle.valorReady-battle.turn)+' rounds left');
   if(u.dazed) effects.push(u.enemy?'Dazed · skips next enemy phase':'Dazed · cannot move or act this turn');
   if(u.model==='guard' && battle.ordersGiven) effects.push('Battle Frenzy · +'+(u.level-soldierLevel)+' levels'+(u.level===battle.commander.level?' · capped':''));
@@ -392,16 +522,24 @@ function display() {
   get('phase').textContent='Turn '+battle.turn+' · '+(battle.phase==='guards'?'Royal guards':'Family');
   get('progress').textContent=battle.family.filter(a=>a.escaped).length+'/3 escaped · '+battle.guards.filter(a=>a.hp<=0).length+'/6 enemies defeated';
   const locked=busy || !!battle.result || battle.phase!=='family' || !standing(selected) || selected.dazed;
+  get('rootCommands').hidden=choosingSkill;
+  get('skillCommands').hidden=!choosingSkill;
+  get('openSkills').setAttribute('aria-expanded',String(choosingSkill));
   for(const button of document.querySelectorAll('[data-command]')) {
     const cmd=button.dataset.command;
     button.disabled=locked || (cmd==='move' ? selected.moved : (cmd==='wait' ? selected.acted && selected.moved : selected.acted)) ||
       (cmd==='herb' && (!battle.herbs || selected.hp===selected.maxHp)) || (cmd==='skill' && selected.mp<skillCost(selected));
-    button.setAttribute('aria-pressed',String(mode===cmd));
+    button.setAttribute('aria-pressed',String(mode===cmd || (cmd==='skills' && Boolean(aimedSkill()))));
     if(cmd==='herb') button.textContent='Herb ×'+battle.herbs;
     if(cmd==='skill') {
       button.textContent=villageSkillName(selected);
       const hook=selected.id==='general' ? (selected.nextHook==='left'?'Left hook':'Right hook')+' · ' : '';
       button.title=hook+villageSkillName(selected)+' · '+skillCost(selected)+' MP';
+    }
+    if(cmd==='backKick') {
+      button.hidden=selected.id!=='general';
+      button.disabled=button.disabled || button.hidden || selected.mp<skillCost(selected,cmd);
+      button.title='Khon Hle Nauk Kan · 2× damage · 1–2 squares in a straight line · '+skillCost(selected,cmd)+' MP';
     }
     if(cmd==='valor') {
       button.hidden=selected.id!=='general';
@@ -428,6 +566,7 @@ function display() {
 }
 function selectHero(u) {
   if(busy || !standing(u) || battle.result) return;
+  choosingSkill=false;
   inspected=u;
   if(!u.enemy) {
     selected=u; mode=u.moved?'attack':'move'; cursor={x:u.x,y:u.y};
@@ -438,8 +577,19 @@ function selectHero(u) {
 async function setMode(cmd) {
   if(busy || battle.result || !standing(selected)) return;
   inspected=selected;
+  choosingSkill=cmd==='skills';
+  if(choosingSkill) {
+    showStatus('Choose a skill for '+selected.name+'.');
+    display();
+    get('skillCommands').querySelector('button:enabled:not([hidden])').focus({preventScroll:true});
+    return;
+  }
   if(cmd==='wait') {
     selected.moved=selected.acted=true;showStatus(selected.name+' waits. Choose another relative or end the turn.');
+  } else if(cmd==='defend') {
+    if(!battle.defend(selected)) return;
+    showStatus(selected.name+' takes a defensive stance · +30% DEF until the next family turn.');
+    mode=selected.moved?'attack':'move';
   } else if(cmd==='valor' || cmd==='herb') {
     const session=battle, unit=selected;
     const amount=cmd==='herb' ? battle.heal(unit) : 0;
@@ -452,11 +602,25 @@ async function setMode(cmd) {
     busy=false;
   } else {
     mode=cmd;
-    const action=cmd==='skill'?villageSkillName(selected)+' · '+skillCost(selected)+' MP':cmd==='attack'?selected.weapon:'';
-    showStatus(cmd==='move'?'Choose a blue tile. Gold tiles mark the village entrance.':action+' · '+(battle.targets(selected).length?'Choose a highlighted guard.':'Move closer to a guard.'));
+    const skill=aimedSkill();
+    const action=skill?villageSkillName(selected,skill)+' · '+skillCost(selected,skill)+' MP':cmd==='attack'?selected.weapon:'';
+    showStatus(cmd==='move'?'Choose a blue tile. Gold tiles mark the village entrance.':action+' · '+(battle.targets(selected,skill).length?'Choose a highlighted guard.':'Move closer to a guard.'));
   }
   display();
+  if(aimedSkill()) field.focus({preventScroll:true});
 }
+function closeSkills() {
+  choosingSkill=false;
+  showStatus(selected.name+' · Choose a command.');
+  display();
+  get('openSkills').focus({preventScroll:true});
+}
+get('skillBack').onclick=closeSkills;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && choosingSkill && !document.querySelector('dialog[open]')) {
+    e.preventDefault(); closeSkills();
+  }
+});
 function tween(effect, duration, session) {
   if(reduced.matches) {
     if(effect.kind==='move' || (effect.kind==='strike' && !effect.skill && effect.attacker.model!=='commander')) return Promise.resolve();
@@ -492,7 +656,7 @@ async function walk(u,x,y,session) {
   return true;
 }
 async function hit(u,target,skill,session) {
-  const name=skill?villageSkillName(u):u.weapon;
+  const name=skill?villageSkillName(u,skill):u.weapon;
   if(skill) {
     showStatus(u.name+' · '+name);
     await tween({kind:'announce',unit:u,name},320,session);
@@ -503,7 +667,7 @@ async function hit(u,target,skill,session) {
   if(!result) return;
   let hitIndex=0;
   for(const damage of result.hits){
-    let duration=u.enemy?470:650;
+    let duration=skill==='backKick'?900:u.enemy?470:650;
     if (skill && u.weapon==='Spear') duration=u.id==='pyae'?[265,300,465][hitIndex]:245;
     await tween({kind:'strike',attacker:u,target,damage,skill,name:skill?name:null,hitIndex,hpBeforeHit,hookHand:result.hookHand,critical:result.critical},duration,session);
     if(session!==battle) return;
@@ -516,12 +680,13 @@ async function hit(u,target,skill,session) {
 }
 async function activate(x,y,unit=battle.at(x,y)) {
   if(busy || battle.result || battle.phase!=='family') return;
-  if(unit && (!unit.enemy || (mode!=='attack' && mode!=='skill'))) {selectHero(unit);return;}
+  if(choosingSkill) { if(unit) selectHero(unit); return; }
+  if(unit && (!unit.enemy || (mode!=='attack' && !aimedSkill()))) {selectHero(unit);return;}
   if(!standing(selected) || selected.dazed) return;
   const session=battle;
   if(unit?.enemy) {
-    const skill=mode==='skill';
-    if(selected.acted || (skill && selected.mp<skillCost(selected)) || !inReach(selected,unit)) {
+    const skill=aimedSkill();
+    if(selected.acted || (skill && selected.mp<skillCost(selected,skill)) || !inReach(selected,unit,skill)) {
       inspected=unit;showStatus(unit.name+' · Out of reach or action unavailable.');display();return;
     }
     busy=true;inspected=selected;display();await hit(selected,unit,skill,session);
@@ -538,6 +703,7 @@ async function activate(x,y,unit=battle.at(x,y)) {
 }
 async function endTurn() {
   if(busy || !battle.startGuards()) return;
+  choosingSkill=false;
   const session=battle;busy=true;showStatus('The royal guards advance.');display();
   const notices=[];
   for(const guard of battle.guards.filter(standing)) {
@@ -567,6 +733,9 @@ async function endTurn() {
       if(guard===battle.commander) battle.crossSlashNext=!crossSlash;
       await hit(guard,target,doubleThrust || crossSlash,session);
       if(battle===session && guard===battle.commander) notices.push(get('message').textContent);
+    } else if(battle.defend(guard)) {
+      notices.push(guard.name+' defends.');
+      showStatus(guard.name+' braces behind his weapon · +30% DEF.');
     }
     if(battle!==session) return;
     display();
@@ -584,26 +753,41 @@ async function endTurn() {
   if(!battle.result) showStatus('Turn '+battle.turn+' · '+(notices.length?notices.join(' '):'Choose a relative, then move or attack.'));
   display();
 }
-function placeSpeakerBubble(panel,canvas,headX,headY){
+function placeSpeakerBubble(panel,canvas,headX,headY,figureHeight,commander){
  const width=canvas.clientWidth,height=canvas.clientHeight;
- const x=headX*width/canvas.width,y=headY*height/canvas.height;
- const gap=10,margin=4;
- const left=Math.max(margin,Math.min(x-panel.offsetWidth/2,width-panel.offsetWidth-margin));
- const below=y<panel.offsetHeight+gap+margin;
- const top=below?y+gap:y-panel.offsetHeight-gap;
- panel.style.left=left+'px';
- panel.style.top=Math.max(margin,Math.min(top,height-panel.offsetHeight-margin))+'px';
- panel.style.setProperty('--pointer-x',Math.min(panel.offsetWidth-12,Math.max(12,x-left))+'px');
- panel.classList.toggle('below-speaker',below);
+ const x=headX*width/1200,y=headY*height/675;
+ const gap=10,margin=4,boxW=panel.offsetWidth,boxH=panel.offsetHeight;
+ const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
+ const bodyH=figureHeight*height/675, beside=bodyH*.42+gap;
+ const leftSpace=x-beside-margin, rightSpace=width-x-beside-margin;
+ const sideFits=Math.max(leftSpace,rightSpace)>=boxW;
+ const side=sideFits && (commander || y<boxH+gap+margin);
+ let left,top,arrow;
+ if(side) {
+   const toLeft=leftSpace>=rightSpace;
+   left=toLeft ? x-beside-boxW : x+beside;
+   top=clamp(y+bodyH*.28-boxH*.85,margin,height-boxH-margin);
+   arrow=toLeft?'right':'left';
+   panel.style.setProperty('--pointer-y',clamp(y+bodyH*.28-top,15,boxH-15)+'px');
+ } else {
+   const above=y>=boxH+gap+margin || y>height-y-bodyH;
+   top=clamp(above?y-gap-boxH:y+bodyH+gap,margin,height-boxH-margin);
+   left=clamp(x-boxW/2,margin,width-boxW-margin);
+   arrow=above?'bottom':'top';
+   panel.style.setProperty('--pointer-x',clamp(x-left,14,boxW-14)+'px');
+ }
+ panel.style.left=left+'px';panel.style.top=top+'px';
+ panel.dataset.arrow=arrow;
 }
 let villageSpeaker;
 function positionVillageDialogue(){
  const panel=get('gateTalk');
  if(panel.hidden||!villageSpeaker) return;
  const p=actorPosition(villageSpeaker);
- const height=villageSpeaker.model==='commander'?74:villageSpeaker.model==='general'?66:64;
+ const height=unitHeight[villageSpeaker.model];
  const kneeling=gateScene==='defeat'?!villageSpeaker.enemy:gateScene&&villageSpeaker.enemy;
- placeSpeakerBubble(panel,field,p.x,p.y+2-height*(kneeling ? .75 : 1));
+ const figureH=height*(kneeling ? .72 : 1);
+ placeSpeakerBubble(panel,field,p.x,p.y-figureH,figureH,villageSpeaker.model==='commander');
 }
 const villageLayout=new ResizeObserver(positionVillageDialogue);
 villageLayout.observe(field);
@@ -660,6 +844,7 @@ async function gateEnding(session) {
   get('gateTalk').hidden=true;
 }
 function start() {
+  choosingSkill=false;
   advanceDialogue?.(true); advanceDialogue=null; gateScene='';
   get('gateTalk').hidden=true;
   battle=new VillageBattle();busy=true;visual=null;selected=battle.family[0];inspected=selected;
@@ -697,15 +882,21 @@ get('beginVillage').onclick=async ()=>{
 function pick(event) {
   const r=field.getBoundingClientRect(),x=(event.clientX-r.left)*1200/r.width,y=(event.clientY-r.top)*675/r.height;
   const bodies=battle.units.filter(standing).sort((a,b)=>project(b.x,b.y).y-project(a.x,a.y).y);
-  const u=bodies.find(u=>{const p=project(u.x,u.y);return Math.abs(p.x-x)<18 && y<p.y+4 && y>p.y-56;});
+  const u=bodies.find(u=>{
+    const p=project(u.x,u.y), img=sprites.get(u.model+(u.defending?'-def':''));
+    if (!img.naturalWidth) return false;
+    const [, ,sw,sh,foot]=poseFrames[img.dataset.pose], scale=unitHeight[u.model]*(u.defending ? .89 : 1)/sh;
+    const sx=Math.floor(foot+(x-p.x)*u.facing/scale), sy=Math.floor(sh+(y-p.y)/scale);
+    return sx>=0 && sx<sw && sy>=0 && sy<sh && spriteMask(img).pixels[(sy*sw+sx)*4+3]>70;
+  });
   if(u) return {x:u.x,y:u.y,unit:u};
   for(let ty=0;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) if(ctx.isPointInPath(tilePath(tx,ty),x*renderScale,y*renderScale)) return {x:tx,y:ty};
 }
 field.addEventListener('click',e=>{keyboard=false;const p=pick(e);if(p) activate(p.x,p.y,p.unit);});
 field.addEventListener('pointermove',e=>{
   if(busy) return; const p=pick(e), u=p && battle.at(p.x,p.y);
-  const count=strikeCount(selected,mode==='skill');
-  field.title=u?u.name+' · Lv. '+u.level+(u.enemy && inReach(selected,u)?' · '+(count>1?count+' × ':'')+fmt(villageDamage(selected,u,mode==='skill'))+' forecast damage':''):'';
+  const skill=aimedSkill(), count=strikeCount(selected,skill);
+  field.title=u?u.name+' · Lv. '+u.level+(u.enemy && inReach(selected,u,skill)?' · '+(count>1?count+' × ':'')+fmt(villageDamage(selected,u,skill))+' forecast damage':''):(p && wetTile(p.x,p.y)?'Wet ground · 10% slip chance':'');
 });
 field.addEventListener('keydown',e=>{
   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];

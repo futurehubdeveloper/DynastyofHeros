@@ -15,7 +15,7 @@ h1 { font:500 clamp(1.3rem,2.2vw,2.2rem)/1.1 Georgia,serif; margin-top:3px; }
 .mission-tools button { font-size:.85rem; }
 #phase { margin-right:.3rem; font-weight:600; color:#f3dba7; }
 .battle-stage { position:relative; border-block:1px solid #a47f4d; }
-.battlefield { background:#8f633a url('assets/game/village/village-road.webp') center/100% 100% no-repeat; width:100%; aspect-ratio:16/9; }
+.battlefield { background:#8f633a url('assets/game/village/village-road.webp?v=grass-path') center/100% 100% no-repeat; width:100%; aspect-ratio:16/9; }
 #field { display:block; width:100%; height:100%; touch-action:manipulation; }
 .hud { position:absolute; left:1.1%; top:2.6%; width:clamp(175px,18.5%,265px); pointer-events:none; }
 .unit-panel,.commands button,.objective,.outcome>div { background:linear-gradient(110deg,#171a20f2,#292020e8); color:var(--ivory); border:1px solid #ceae6f; box-shadow:0 3px 12px #100b0980; }
@@ -120,7 +120,7 @@ dialog::backdrop { background:#080706ba; }
  content:''; position:absolute; left:calc(var(--pointer-x) - 9px); bottom:-9px; width:14px; height:14px;
  background:#fff0bd; border:solid #ab7839; border-width:0 2px 2px 0; transform:rotate(45deg);
 }
-#gateTalk.below-speaker::after { bottom:auto; top:-9px; transform:rotate(225deg); }
+#gateTalk[data-arrow="top"]::after { bottom:auto; top:-9px; transform:rotate(225deg); }
 #gateTalk p { margin:3px 0; }
 @media(max-width:600px),(max-height:500px) {
  #gateTalk {gap:6px;padding:5px 9px 27px;grid-template-columns:44px minmax(0,1fr);}
@@ -130,3 +130,10 @@ dialog::backdrop { background:#080706ba; }
 
 #gateTalk { padding-bottom:9px; row-gap:10px; }
 #gateNext { position:static; grid-column:2; justify-self:end; }
+
+.commands button small[lang=my] { display:block; margin:.22rem 0 .08rem; font:500 .76em/1.65 system-ui,sans-serif; }
+#gateTalk[data-arrow="right"]::after,#gateTalk[data-arrow="left"]::after {
+  bottom:auto; top:calc(var(--pointer-y) - 8px);
+}
+#gateTalk[data-arrow="right"]::after { left:auto; right:-9px; transform:rotate(-45deg); }
+#gateTalk[data-arrow="left"]::after { left:-9px; transform:rotate(135deg); }
