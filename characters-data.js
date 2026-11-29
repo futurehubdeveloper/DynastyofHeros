@@ -351,5 +351,80 @@ window.DOH_CAST = [
       "Alertness"
     ],
     "bio": "Palace guards wear uncovered faces, bronze helmets, cream shirts and maroon paso."
+  },
+  {
+    "id": "prince-kyan-sit",
+    "name": "Prince Kyan Sit",
+    "title": "The Prince Before the Crown",
+    "group": "family",
+    "role": "Prince in royal service",
+    "identity": "Kyan after his monastery training",
+    "personality": "Steady, courageous, loyal",
+    "traits": [
+      "Horsemanship",
+      "Leadership",
+      "Swordsmanship"
+    ],
+    "bio": "The years of training with Kan are behind him. As a young prince in royal service, Kyan must learn to lead the men who ride beside him."
+  },
+  {
+    "id": "young-nga-kan",
+    "name": "Young Nga Kan",
+    "title": "The Protective Brother",
+    "group": "family",
+    "role": "Young swordsman in training",
+    "identity": "General Min Sithu’s grandson",
+    "personality": "Playful, watchful, brave",
+    "traits": [
+      "Practice sword",
+      "Loyalty",
+      "Quick reflexes"
+    ],
+    "bio": "Kan has known Kyan since the night he was born. He spars with him on the mountain and keeps an older brother’s eye on him when the boys venture into the forest."
+  },
+  {
+    "id": "young-nga-kyan",
+    "name": "Young Nga Kyan",
+    "title": "The Village Boy",
+    "group": "family",
+    "role": "Prince growing up in hiding",
+    "identity": "Kan’s younger childhood companion",
+    "personality": "Curious, spirited, determined",
+    "traits": [
+      "Sparring",
+      "Footwork",
+      "Persistence"
+    ],
+    "bio": "In village clothes, Kyan trains beside Kan. A well-timed parry can turn a serious practice bout into laughter between the two boys."
+  },
+  {
+    "id": "young-nga-htoo",
+    "name": "Young Nga Htoo",
+    "title": "The Quiet Observer",
+    "group": "allies",
+    "role": "Companion in the monastery years",
+    "identity": "Kan and Kyan’s training companion",
+    "personality": "Tall, reserved, observant",
+    "traits": [
+      "Observation",
+      "Discipline",
+      "Woodcraft"
+    ],
+    "bio": "When the general asks what the boys saw in the forest, Htoo remembers the birds’ nests and the animals that visit the stream."
+  },
+  {
+    "id": "young-nga-than",
+    "name": "Young Nga Than",
+    "title": "The Gentle Strongman",
+    "group": "allies",
+    "role": "Companion in the monastery years",
+    "identity": "A member of the boys’ forest party",
+    "personality": "Stocky, cheerful, gentle",
+    "traits": [
+      "Strength",
+      "Good humour",
+      "Loyalty"
+    ],
+    "bio": "Quick to smile and always ready for a meal, Than sees a different side of the forest. He already knows which animals would make a good supper."
   }
 ];
