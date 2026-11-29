@@ -5,6 +5,7 @@
 #palaceStory{position:absolute;inset:0;z-index:9;overflow:hidden;isolation:isolate;color:#fff4cf;background:#211b22;font-family:Georgia,'Times New Roman',serif}
 #palaceStory[hidden],#palaceStory [hidden]{display:none!important}
 #storyWorld,#storySet,#storyActors{position:absolute;inset:0}
+#storyWorld{z-index:0}
 #storySet{background-position:center;background-repeat:no-repeat;background-size:100% 100%}
 #storyActors{pointer-events:none}
 .story-actor{position:absolute;transform:translate(-50%,-100%);width:max-content}

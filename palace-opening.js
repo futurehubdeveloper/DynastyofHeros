@@ -18,9 +18,12 @@
     },
     {
       room: 'study', title: 'The reading room',
+      props: [
+        { sprite: 'scroll-table', label: 'Low reading table with manuscripts and a bundle of spare scrolls', x: 45.6, y: 76, h: 15.5 }
+      ],
       cast: [
         { id: 'saw', sprite: 'saw-reading', x: 35, y: 74, h: 24 },
-        { id: 'guard', sprite: 'patrol', x: 65, y: 71, h: 33, left: true, enters: 3 }
+        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3 }
       ],
       lines: [
         { text: 'Long after the palace lamps were lit, Prince Min Saw sat reading.' },
@@ -32,17 +35,20 @@
       ]
     },
     {
-      room: 'sitting', title: 'The next morning · The prince’s sitting room',
+      room: 'sitting', title: 'The next morning · The prince’s living room',
+      props: [
+        { sprite: 'fruit-table', label: 'Side table with a fruit dish, jug and cup', x: 73.5, y: 74, h: 16 }
+      ],
       cast: [
-        { id: 'saw', sprite: 'saw-seated', x: 62, y: 73, h: 25, left: true },
+        { id: 'saw', sprite: 'saw-throne', portrait: 'saw-seated', x: 61, y: 75, h: 34, left: true },
         { id: 'seer', sprite: 'pone-nar', x: 37, y: 78, h: 31 },
-        { id: 'guard', sprite: 'patrol', x: 81, y: 69, h: 29, left: true, enters: 3 }
+        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 86, y: 68, h: 30, left: true, enters: 3 }
       ],
       lines: [
         { who: 'seer', text: 'A boy was born last night. One day he will sit on Bagan’s throne.' },
         { who: 'saw', text: 'What is his name?' },
         { who: 'seer', text: 'I do not know.' },
-        { who: 'saw', text: 'Find the boys born last night. Begin in the northern quarter. Search the palace too.', pose: 'saw-speaking' }
+        { who: 'saw', text: 'Find the boys born last night. Begin in the northern quarter. Search the palace too.' }
       ]
     },
     {
@@ -78,26 +84,27 @@
     el('storyLocation').textContent = scene.title;
     el('storyActors').replaceChildren();
     actors.clear();
-    for (const actor of scene.cast) {
+    for (const item of scene.cast.concat(scene.props || [])) {
       const node = document.createElement('div');
       node.className = 'story-actor';
-      node.style.left = actor.x + '%';
-      node.style.top = actor.y + '%';
-      node.style.height = actor.h + '%';
-      node.style.zIndex = String(Math.round(actor.y));
-      node.style.setProperty('--face', actor.left ? '-1' : '1');
+      node.style.left = item.x + '%';
+      node.style.top = item.y + '%';
+      node.style.height = item.h + '%';
+      node.style.zIndex = String(Math.round(item.y));
+      node.style.setProperty('--face', item.left ? '-1' : '1');
       const model = document.createElement('img');
-      model.src = spriteUrl(actor.sprite);
-      model.alt = names[actor.id];
+      model.alt = item.label || names[item.id];
+      if (item.id) model.addEventListener('load', positionTalk);
+      model.src = spriteUrl(item.sprite);
       node.append(model);
-      node.hidden = actor.enters !== undefined;
+      node.hidden = item.enters !== undefined;
       el('storyActors').append(node);
-      actors.set(actor.id, { ...actor, node, model });
+      if (item.id) actors.set(item.id, { ...item, node, model });
     }
     const upcoming = scenes[sceneIndex + 1];
     if (upcoming) {
       preload(art + upcoming.room + '.webp');
-      upcoming.cast.forEach(actor => preload(spriteUrl(actor.sprite)));
+      upcoming.cast.concat(upcoming.props || []).forEach(item => preload(spriteUrl(item.sprite)));
     }
   }
 
@@ -108,10 +115,18 @@
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     const x = w * actor.x / 100;
-    const head = h * (actor.y / 100) - actor.node.offsetHeight;
     const width = talk.offsetWidth, height = talk.offsetHeight;
     const inset = Math.max(6, w * .021);
     const left = Math.max(inset, Math.min(w - width - inset, x - width * (actor.left ? .72 : .28)));
+    // Lift the bubble above anyone sharing its horizontal span.
+    let head = h * actor.y / 100 - actor.node.offsetHeight;
+    for (const other of actors.values()) {
+      if (other.node.hidden) continue;
+      const center = w * other.x / 100, half = other.node.offsetWidth / 2;
+      if (center + half > left && center - half < left + width) {
+        head = Math.min(head, h * other.y / 100 - other.node.offsetHeight);
+      }
+    }
     const top = Math.max(h * .113, head - height - h * .023);
     talk.style.left = left + 'px';
     talk.style.top = top + 'px';
@@ -160,7 +175,7 @@
     } else if (who) {
       el('storyName').textContent = names[who.id];
       el('storySpeech').textContent = line.text;
-      el('storyFace').src = who.model.src;
+      el('storyFace').src = who.portrait ? spriteUrl(who.portrait) : who.model.src;
       talk.classList.toggle('portrait-right', who.left === true);
       positionTalk();
     } else {
