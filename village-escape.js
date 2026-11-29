@@ -6,7 +6,7 @@ const models = ['general','tint','pyae','guard','commander'];
 const portraitPath = unit => unit.model === 'commander' ? 'assets/portraits/royal-commander.webp' : art+unit.model+'.webp';
 const sprites = new Map();
 const silhouettes = new WeakMap();
-const unitHeight = {general:76, tint:75, pyae:73, guard:79, commander:86};
+const unitHeight = {general:108, tint:110, pyae:96, guard:98, commander:120};
 // Visible source rectangles and the center of the planted feet in each original pose.
 // Each row gives source x, y, width, height and foot x relative to that rectangle.
 const poseFrames = {
@@ -37,13 +37,13 @@ const poseFrames = {
   'tint-hit': [1, 0, 359, 328, 127],
   'tint-kneel': [25, 12, 207, 244, 125],
   'tint': [20, 50, 294, 392, 162],
-  'well': [43, 1, 161, 216, 75]
+  'well': [0, 0, 114, 135, 56]
 };
 
 const wellImage = new Image();
 wellImage.dataset.pose = 'well';
 wellImage.onload = () => { if (battle) paint(); };
-wellImage.src = art + 'well.webp';
+wellImage.src = art + 'well.webp?v=hut-lane';
 const renderScale = 2;
 field.width = 1200 * renderScale;
 field.height = 675 * renderScale;
@@ -74,7 +74,7 @@ for(const key of [...models.map(model=>model+'-def'),'general-kick-turn','genera
   img.src=art+key+'.webp';
   sprites.set(key,img);
 }
-function project(x, y) { return { x: 179 + 51*x + 20*y, y: 397 - 14.5*x + 27*y }; }
+function project(x, y) { return { x: 40 + 64*x + 15*y, y: 280 - 4.5*x + 41*y }; }
 function tilePath(x,y) {
   const corners = [[x-.5,y-.5],[x+.5,y-.5],[x+.5,y+.5],[x-.5,y+.5]];
   const path = new Path2D();
@@ -102,7 +102,7 @@ function actorPosition(u) {
     const i=battle.family.indexOf(u);
     const t=visual?.kind==='gateRun'?visual.t:0;
     const travel=Math.max(0,Math.min(1,(t-i*.07)/.86));
-    const p=project(14.8+i*.22+5*travel, .15+i*.55);
+    const p=project(villageWidth-3+i*.75+4.3*travel, .25+i*.22-6*travel);
     p.y-=Math.abs(Math.sin(travel*18))*5;
     return p;
   }
@@ -494,7 +494,7 @@ function paint() {
   const well = project(wellTile.x,wellTile.y);
   const drawWell = () => {
     if (!wellImage.naturalWidth) return;
-    const [sx,sy,sw,sh,foot]=poseFrames.well, h=67, scale=h/sh;
+    const [sx,sy,sw,sh,foot]=poseFrames.well, h=96, scale=h/sh;
     groundShadow(wellImage,well,h,1);
     ctx.drawImage(wellImage,sx,sy,sw,sh,well.x-foot*scale,well.y-h,sw*scale,h);
   };
@@ -670,7 +670,7 @@ async function walk(u,x,y,session) {
     for(const other of battle.units.filter(standing)) {
       if(other !== u && distance(other,u)<=3) other.facing=Math.sign(project(u.x,u.y).x-project(other.x,other.y).x)||other.facing;
     }
-    showStatus(u.name+' slipped by the well and is dazed!');
+    showStatus(u.name+' slipped in a puddle and is dazed!');
     await tween({kind:'slip',unit:u},1000,session);
   }
   return true;
@@ -737,7 +737,7 @@ async function endTurn() {
     const dest=battle.guardDestination(guard);
     if(dest) await walk(guard,dest.x,dest.y,session);
     if(battle!==session) return;
-    if(guard.dazed) { notices.push(guard.name+" slipped by the well."); continue; }
+    if(guard.dazed) { notices.push(guard.name+" slipped in a puddle."); continue; }
     const support=guard===battle.commander ? battle.commanderAction() : null;
     if(support){
       notices.push(support.kind==='order'?'“FIGHT!” Battle Frenzy raised the soldiers to level '+support.targets[0].level+'.':'Commander used a potion on '+support.targets[0].name+' (+'+support.amount+' HP).');

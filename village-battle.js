@@ -1,7 +1,7 @@
 // Negative rows continue the road up to the hut steps. Each pair bounds a walkable row.
 const villageWidth = 16;
 const villageHeight = 10;
-const hutRows = [[4, 5], [3, 6], [2, 7], [1, 8]];
+const hutRows = [[6, 7], [5, 8], [4, 9], [3, 10]];
 const firstVillageRow = -hutRows.length;
 const ranks = { Legend: 9, Epic: 7, Master: 5, Elite: 4 };
 const commandInterval = 5;
@@ -31,7 +31,7 @@ function onBoard(x, y) {
   const [left, right] = hutRows[y - firstVillageRow];
   return x >= left && x <= right;
 }
-const isGate = (x, y) => x === villageWidth - 1 && y >= 0 && y <= 2;
+const isGate = (x, y) => y === 0 && x >= villageWidth - 3 && x < villageWidth;
 const standing = unit => unit.hp > 0 && !unit.escaped;
 
 function villageUnit(id, name, model, level, rank, weapon, x, y, facing = 1) {
@@ -62,20 +62,22 @@ function inReach(unit, target, skill = false) {
 const moveRange = unit => unit.enemy ? 2 : 3;
 const skillCost = (unit, technique = true) => Math.ceil(unit.maxMp * (technique==='backKick' ? .2 : .15));
 
-const wellTile = {x: 8, y: 5};
-const wetTile = (x, y) => distance({x,y}, wellTile) === 1;
+const wellTile = {x: 9, y: 5};
+// Centers of the three painted pools, ordered from the foreground toward the gate.
+const lanePuddles = new Set([squareKey(5,9), squareKey(6,5), squareKey(11,2)]);
+const wetTile = (x, y) => distance({x,y}, wellTile) === 1 || lanePuddles.has(squareKey(x,y));
 
 class VillageBattle {
   constructor(random = Math.random) {
     this.random = random;
     this.family = [
-      villageUnit('general', 'General Min Sithu', 'general', 54, 'Legend', 'Fists', 5, -1),
-      villageUnit('tint', 'Nga Tint', 'tint', 42, 'Epic', 'Sword', 4, -4),
-      villageUnit('pyae', 'Nga Pyae Wa', 'pyae', 34, 'Master', 'Spear', 3, -2)
+      villageUnit('general', 'General Min Sithu', 'general', 54, 'Legend', 'Fists', 5, 1),
+      villageUnit('tint', 'Nga Tint', 'tint', 42, 'Epic', 'Sword', 4, 0),
+      villageUnit('pyae', 'Nga Pyae Wa', 'pyae', 34, 'Master', 'Spear', 3, 2)
     ];
     this.family[0].nextHook = 'left';
     this.commander = villageUnit('commander', 'Royal Commander', 'commander', 60, 'Legend', 'Sword', 14, 1, -1);
-    const soldiers = [[12,3],[12,7],[2,3],[4,5],[2,7]].map(([x,y], i) =>
+    const soldiers = [[12,3],[13,6],[2,7],[0,5],[0,8]].map(([x,y], i) =>
       villageUnit('guard-' + (i + 1), 'Royal Guard ' + (i + 1), 'guard', soldierLevel, 'Elite', 'Spear', x, y, i < 2 ? -1 : 1));
     this.guards = [this.commander, ...soldiers];
     this.orderReady = 1;
