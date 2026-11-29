@@ -48,6 +48,7 @@
   // Dedicated closeups and full-body detail artwork have independent versions.
   // Replacing a portrait must not change the approved full-body image URL.
   const fullBodyVersions = {
+    'nga-htoo': 'lean-scout-v1',
     'young-nga-kan': 'youth-art-v2',
     'young-nga-kyan': 'youth-art-v2',
     'prince-saw': 'prince-saw-white-gold',
