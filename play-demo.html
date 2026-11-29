@@ -246,7 +246,8 @@ function walkUnits(entries,onArrival){
  const start=performance.now(),duration=Math.max(...entries.map(step=>step.path.length))*155;
  function frame(now){
   if(walks!==session) return;
-  session.progress=Math.min(1,(now-start)/duration);
+  // A frame timestamp can precede the input event that started this walk.
+  session.progress=Math.max(0,Math.min(1,(now-start)/duration));
   if(session.progress===1){walks=null;onArrival();return}
   render();
   requestAnimationFrame(frame);
