@@ -34,6 +34,7 @@ const poseFrames = {
   'pyae-hit': [0, 0, 359, 309, 124],
   'pyae-kneel': [40, 16, 215, 243, 104],
   'pyae': [2, 91, 333, 354, 148],
+  'tint-shoulder': [0, 0, 485, 360, 279],
   'tint-hit': [1, 0, 359, 328, 127],
   'tint-kneel': [25, 12, 207, 244, 125],
   'tint': [20, 50, 294, 392, 162],
@@ -56,7 +57,7 @@ let battle, selected, inspected, mode, busy, cursor, keyboard = false;
 let visual = null;
 let choosingSkill = false;
 function aimedSkill() {
-  return mode==='backKick' ? 'backKick' : mode==='skill';
+  return mode==='backKick' || brotherTechniques[mode] ? mode : mode==='skill';
 }
 for (const model of models) {
   for (const suffix of ['', '-hit']) {
@@ -67,7 +68,7 @@ for (const model of models) {
     sprites.set(key, img);
   }
 }
-for(const key of [...models.map(model=>model+'-def'),'general-kick-turn','general-kick-heel','commander-backhand','general-kneel','tint-kneel','pyae-kneel','guard-kneel','commander-kneel','general-valor','general-hook-left','general-hook-right','commander-warCry']){
+for(const key of [...models.map(model=>model+'-def'),'general-kick-turn','general-kick-heel','tint-shoulder','commander-backhand','general-kneel','tint-kneel','pyae-kneel','guard-kneel','commander-kneel','general-valor','general-hook-left','general-hook-right','commander-warCry']){
   const img=new Image();
   img.dataset.pose=key;
   img.onload=()=>{if(battle) paint();};
@@ -106,6 +107,18 @@ function actorPosition(u) {
     p.y-=Math.abs(Math.sin(travel*18))*5;
     return p;
   }
+  if (visual?.kind==='strike' && visual.target===u && visual.pushedFrom) {
+    const {pushedFrom,t}=visual;
+    const f=Math.max(0,Math.min(1,(t-.42)/.37));
+    return project(pushedFrom.x+(u.x-pushedFrom.x)*f,pushedFrom.y+(u.y-pushedFrom.y)*f);
+  }
+  if (visual?.kind==='rush' && visual.unit===u) {
+    const {from,landing,t}=visual;
+    const f=Math.min(1,t/.38);
+    const p=project(from.x+(landing.x-from.x)*f,from.y+(landing.y-from.y)*f);
+    p.y-=6*Math.sin(Math.PI*f);
+    return p;
+  }
   if (visual?.kind === 'move' && visual.unit === u) {
     const {points, t} = visual, travel = Math.min(t * (points.length-1), points.length-1);
     const i=Math.min(Math.floor(travel),points.length-2), f=travel-i;
@@ -118,14 +131,23 @@ function actorPosition(u) {
 function pose(u) {
   const p=actorPosition(u);
   let hit=false, rotation=0, lift=0;
+  if (visual?.kind==='rush' && visual.unit===u) {
+    hit=visual.t>.18 && visual.t<.87;
+    rotation=hit ? .14*Math.sin(Math.PI*visual.t) : 0;
+  }
   if (visual?.kind === 'strike') {
-    const {attacker,target,t,skill}=visual, a=project(attacker.x,attacker.y), b=project(target.x,target.y);
+    const {attacker,target,t,skill}=visual, a=project(attacker.x,attacker.y);
+    const contact=visual.pushedFrom || target, b=project(contact.x,contact.y);
     const dx=b.x-a.x, dy=b.y-a.y;
     if (attacker===u && skill==='backKick') {
       const flight=Math.max(0,Math.min(1,(t-.12)/.72));
       const leap=Math.sin(Math.PI*flight);
       lift=30*leap;
       p.x+=dx*.63*leap; p.y+=dy*.63*leap-lift;
+    } else if (attacker===u && skill==='shoulderBreak') {
+      const lean=Math.sin(Math.PI*Math.min(1,Math.max(0,(t-.08)/.82)));
+      p.x+=dx*.74*lean; p.y+=dy*.74*lean;
+      rotation=.11*lean;
     } else if (attacker===u && visual.hookHand) {
       const load = Math.sin(Math.PI*Math.min(1,t/.35));
       const swing = Math.sin(Math.PI*Math.max(0,Math.min(1,(t-.25)/.64)));
@@ -195,6 +217,10 @@ function drawUnit(u) {
   const color=u===battle.commander?'#ffce69':u.enemy?'#ee7666':active?'#a5f4ff':'#8ed7ef';
   let img=sprites.get(u.model+(hit?'-hit':''));
   if(hit && u.model==='commander' && visual.skill && visual.hitIndex===1) img=sprites.get('commander-backhand');
+  if (visual?.skill==='shoulderBreak' && visual.attacker===u && visual.t>.08 && visual.t<.88) {
+    const charge=sprites.get('tint-shoulder');
+    if (charge.naturalWidth) img=charge;
+  }
   if (hit && visual.hookHand) {
     const hook = sprites.get('general-hook-'+visual.hookHand);
     if (hook.naturalWidth) img=hook;
@@ -205,16 +231,18 @@ function drawUnit(u) {
     const next=sprites.get(extended?'general-kick-heel':'general-kick-turn');
     if(next.naturalWidth) img=next;
   }
+  const tipped=visual?.kind==='strike' && visual.target===u && visual.shoulder && visual.t>.42;
+  const recovering=!gateScene && u.model==='guard' && u.knockedDown && (!visual?.shoulder || visual.target!==u || tipped);
   const kneeling=gateScene==='defeat' ? !u.enemy : gateScene && u.enemy;
   const guarding=u.defending && !gateScene && !(visual?.kind==='move' && visual.unit===u);
   if(guarding && sprites.get(u.model+'-def').naturalWidth) img=sprites.get(u.model+'-def');
-  if(kneeling) img=sprites.get(u.model+'-kneel');
+  if(kneeling || recovering) img=sprites.get(u.model+'-kneel');
   const commandPose=visual?.unit===u && (visual.kind==='valor' || visual.kind==='order');
   if(commandPose && visual.t>.12 && visual.t<.92){
     const alternate=sprites.get(visual.kind==='order'?'commander-warCry':u.model+'-'+visual.kind);
     if(alternate?.naturalWidth) img=alternate;
   }
-  const h=unitHeight[u.model] * (kneeling ? .72 : guarding ? .89 : hit ? .9 : 1);
+  const h=unitHeight[u.model] * (kneeling || recovering ? .72 : guarding ? .89 : hit ? .9 : 1);
   if (img.complete && img.naturalWidth) {
     const [sx,sy,sw,sh,foot]=poseFrames[img.dataset.pose];
     const w=h*sw/sh, facing=gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing;
@@ -223,6 +251,7 @@ function drawUnit(u) {
     if (visual?.kind === 'slip' && visual.unit === u) {
       ctx.rotate(1.35 * Math.min(1, visual.t*5, (1-visual.t)*5));
     }
+    if(tipped) ctx.rotate(-.95*Math.sin(Math.PI*(visual.t-.42)/.58));
     if(kicking) {
       const windup=Math.sin(Math.PI*Math.min(1,visual.t/.12));
       ctx.scale(1+.05*windup,1-.11*windup);
@@ -278,9 +307,31 @@ function drawUnit(u) {
   }
 }
 function impact() {
+  if (visual?.kind==='rush') {
+    const {landing,tiles,t,hits}=visual;
+    const start=project(landing.x,landing.y), last=tiles.at(-1), end=project(last.x,last.y);
+    if (t<.36) return;
+    const reach=Math.min(1,(t-.36)/.27), fade=Math.min(1,(1-t)*4);
+    ctx.save();ctx.globalAlpha=fade;ctx.lineCap='round';
+    const x=start.x+(end.x-start.x)*reach, y=start.y+(end.y-start.y)*reach-32;
+    for (const [width,color] of [[8,'#64dceabb'],[2,'#fff4b6']]) {
+      ctx.lineWidth=width;ctx.strokeStyle=color;
+      ctx.beginPath();ctx.moveTo(start.x,start.y-32);ctx.lineTo(x,y);ctx.stroke();
+    }
+    ctx.textAlign='center';ctx.font='bold 18px Georgia';ctx.lineWidth=3;
+    for (const {target,damage,dazed} of hits) {
+      if (distance(landing,target)>reach*tiles.length+.08) continue;
+      const at=project(target.x,target.y), label='−'+fmt(damage)+(dazed?' · Daze':'');
+      ring({x:at.x,y:at.y-32},10,6,'#fff0ac','#fff0ac44');
+      ctx.strokeStyle='#382329';ctx.fillStyle='#ffedb0';
+      ctx.strokeText(label,at.x,at.y-58-t*9);ctx.fillText(label,at.x,at.y-58-t*9);
+    }
+    ctx.restore();
+    return;
+  }
   if (visual?.kind!=='strike') return;
   const { t,attacker,target,damage,skill,critical,hitIndex }=visual;
-  const p=project(target.x,target.y), sign=attacker.facing;
+  const p=actorPosition(target), sign=attacker.facing;
   if (skill && attacker.model==='commander' && t>.12 && t<.6) {
     const origin=project(attacker.x,attacker.y), progress=(t-.12)/.48;
     ctx.save();ctx.translate(origin.x+(p.x-origin.x)*progress,origin.y-38+(p.y-origin.y)*progress);
@@ -316,6 +367,8 @@ function impact() {
     const slash=(side,progress)=>{ctx.beginPath();ctx.moveTo(-25,-23*side);ctx.lineTo(-25+50*progress,(-23+46*progress)*side);ctx.stroke();};
     if(hitIndex===1) slash(1,1);
     slash(hitIndex===0?1:-1,Math.min(1,2*f));
+  } else if (skill==='shoulderBreak') {
+    ring({x:0,y:0},8+22*f,6+12*f,'#ffe19d','#ffdc7f25',3);
   } else if (skill && attacker.id==='tint') {
     // A descending cleaver arc with a second bright edge on a critical hit.
     ctx.lineWidth=critical?9:6;ctx.strokeStyle=critical?'#fff5d1':'#ffbb55';
@@ -466,8 +519,19 @@ function paint() {
   ctx.clearRect(0,0,field.width,field.height);
   const canChoose=!busy && !choosingSkill && !battle.result && battle.phase==='family' && standing(selected) && !selected.dazed;
   const showMoves=canChoose && mode==='move' && !selected.moved;
-  const targets=canChoose && (mode==='attack'||aimedSkill()) ? battle.targets(selected,aimedSkill()) : [];
+  const targets=canChoose && !selected.acted && (mode==='attack'||aimedSkill()) ? battle.targets(selected,aimedSkill()) : [];
   for(const [dx,dy] of directions) drawPuddle(wellTile.x+dx,wellTile.y+dy);
+  if(canChoose && mode==='piercingRush' && !selected.acted) {
+    for(const {landing,tiles} of battle.rushLines(selected)) {
+      ctx.lineWidth=1.5;
+      for(const tile of [landing,...tiles]) {
+        const step=tile===landing, path=tilePath(tile.x,tile.y);
+        ctx.fillStyle=step?'#2388a966':'#ee9e3740';
+        ctx.strokeStyle=step?'#9debfa':'#ffda8e';
+        ctx.fill(path);ctx.stroke(path);
+      }
+    }
+  }
   if(showMoves) {
     const routes=battle.routes(selected);
     for(let y=firstVillageRow;y<villageHeight;y++) for(let x=0;x<villageWidth;x++) {
@@ -490,7 +554,7 @@ function paint() {
       ring(at,8,3,'#fff1b9','transparent',2);
     }
   }
-  const visible=battle.units.filter(u=>gateScene ? u.enemy || gateScene==='family' || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u));
+  const visible=battle.units.filter(u=>gateScene ? u.enemy || gateScene==='family' || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u) || (visual?.kind==='rush' && (visual.unit===u || visual.hits.some(hit=>hit.target===u))));
   const well = project(wellTile.x,wellTile.y);
   const drawWell = () => {
     if (!wellImage.naturalWidth) return;
@@ -523,7 +587,7 @@ function display() {
   const u=inspected;
   get('portrait').src=portraitPath(u); get('rank').textContent=u.rank+' · Lv. '+u.level;
   get('unitName').textContent=u.name;
-  get('weapon').textContent=u.model==='guard' ? u.weapon+' · '+villageSkillName(u) : u.weapon;
+  get('weapon').textContent=u.model==='guard' ? u.weapon+' · '+villageSkillName(u)+' · '+rushLabel(u) : u.weapon;
   for(const [id,value,max] of [['hp',u.hp,u.maxHp],['mp',u.mp,u.maxMp]]) {
     get(id).max=max;get(id).value=value;get(id+'Value').textContent=fmt(value)+' / '+fmt(max);
   }
@@ -531,7 +595,7 @@ function display() {
   const effects=[];
   if(u.defending) effects.push('Def · +30% DEF until next turn');
   if(u.valor) effects.push('Valor · +10% STR / DEF · '+(battle.valorReady-battle.turn)+' rounds left');
-  if(u.dazed) effects.push(u.enemy?'Dazed · skips next enemy phase':'Dazed · cannot move or act this turn');
+  if(u.dazeTurns) effects.push('Dazed · '+u.dazeTurns+' turn'+(u.dazeTurns===1?'':'s'));
   if(u.model==='guard' && battle.ordersGiven) effects.push('Battle Frenzy · +'+(u.level-soldierLevel)+' levels'+(u.level===battle.commander.level?' · capped':''));
   if(u===battle.commander) {
     const canBoost=battle.guards.some(ally=>ally.model==='guard' && standing(ally) && ally.level<u.level);
@@ -553,6 +617,13 @@ function display() {
     if(cmd==='skill') {
       button.textContent=villageSkillName(selected);
       button.title=villageSkillName(selected)+' · '+skillCost(selected)+' MP';
+    }
+    if(brotherTechniques[cmd]) {
+      const technique=brotherTechniques[cmd];
+      button.hidden=technique.owner!==selected.id;
+      button.disabled=button.disabled || button.hidden || selected.mp<skillCost(selected,cmd);
+      button.textContent=cmd==='piercingRush' && !button.hidden ? rushLabel(selected) : technique.name;
+      button.title=technique.hint+(cmd==='piercingRush'?' 10% chance to daze each enemy for 1 turn.':'')+' · '+skillCost(selected,cmd)+' MP';
     }
     if(cmd==='backKick') {
       button.hidden=selected.id!=='general';
@@ -623,7 +694,12 @@ async function setMode(cmd) {
     mode=cmd;
     const skill=aimedSkill();
     const action=skill?villageSkillName(selected,skill)+' · '+skillCost(selected,skill)+' MP':cmd==='attack'?selected.weapon:'';
-    showStatus(cmd==='move'?'Choose a blue tile. Gold tiles mark the village entrance.':action+' · '+(battle.targets(selected,skill).length?'Choose a highlighted guard.':'Move closer to a guard.'));
+    const instruction=cmd==='piercingRush' ? brotherTechniques[cmd].hint+' Each survivor has a 10% daze chance.' : brotherTechniques[cmd]?.hint;
+    if(instruction) {
+      const prompt=battle.targets(selected,skill).length ?
+        (cmd==='piercingRush'?'Choose a highlighted line.':'Choose a highlighted guard.') : 'No target in reach.';
+      showStatus(action+' · '+instruction+' '+prompt);
+    } else showStatus(cmd==='move'?'Choose a blue tile. Gold tiles mark the village entrance.':action+' · '+(battle.targets(selected,skill).length?'Choose a highlighted guard.':'Move closer to a guard.'));
   }
   display();
   if(cmd==='move') { cursor={x:selected.x,y:selected.y}; field.focus({preventScroll:true}); }
@@ -689,22 +765,51 @@ async function hit(u,target,skill,session) {
   for(const damage of result.hits){
     let duration=skill==='backKick'?900:u.enemy?470:650;
     if (skill && u.weapon==='Spear') duration=u.id==='pyae'?[265,300,465][hitIndex]:245;
-    await tween({kind:'strike',attacker:u,target,damage,skill,name:skill?name:null,hitIndex,hpBeforeHit,hookHand:result.hookHand,critical:result.critical},duration,session);
+    await tween({kind:'strike',attacker:u,target,damage,skill,name:skill?name:null,hitIndex,hpBeforeHit,hookHand:result.hookHand,critical:result.critical,shoulder:result.shoulder,pushedFrom:result.pushedFrom},duration,session);
     if(session!==battle) return;
     hpBeforeHit-=damage;
     hitIndex++;
   }
   showStatus(u.name+' · '+name+(result.critical?' · Critical!':'')+' · '+result.hits.map(fmt).join(' + ')+' damage to '+target.name+
-    (!target.hp?' · defeated.':result.dazed?' · dazed for one turn.':' ('+fmt(target.hp)+' HP left).'));
+    (!target.hp?' · defeated.':result.shoulder?(result.pushedFrom?' · pushed back 1 tile':' · held in place')+' and dazed for 2 turns.':result.dazed?' · dazed for one turn.':' ('+fmt(target.hp)+' HP left).'));
 
+}
+function rushLabel(unit) {
+  return villageSkillName(unit,'piercingRush')+' · '+rushRanks[unit.model].name;
+}
+async function playRush(unit,rush,session) {
+  const name=rushLabel(unit);
+  if(rush.slipped) {
+    await tween({kind:'move',unit,points:[rush.from,rush.landing]},250,session);
+    if(session!==battle) return;
+    await tween({kind:'slip',unit},700,session);
+    if(session!==battle) return;
+    showStatus(unit.name+' slipped during '+name+'.');
+  } else {
+    await tween({kind:'rush',unit,name,...rush},860,session);
+    if(session!==battle) return;
+    const impacts=rush.hits.map(({target,damage,dazed})=>
+      target.name+' −'+fmt(damage)+(dazed?' (dazed)':target.hp?'':' (defeated)'));
+    showStatus(unit.name+' · '+name+' · '+impacts.join(' · '));
+  }
 }
 async function activate(x,y,unit=battle.at(x,y)) {
   if(busy || battle.result || battle.phase!=='family') return;
   if(choosingSkill) { if(unit) selectHero(unit); return; }
-  if(unit && (!unit.enemy || (mode!=='attack' && !aimedSkill()))) {selectHero(unit);return;}
+  const rushAim=mode==='piercingRush' && battle.rushLineAt(selected,x,y);
+  if(!rushAim && unit && (!unit.enemy || (mode!=='attack' && !aimedSkill()))) {selectHero(unit);return;}
   if(!standing(selected) || selected.dazed) return;
   const session=battle;
-  if(unit?.enemy) {
+  if(mode==='piercingRush') {
+    const rush=battle.rush(selected,x,y);
+    if(!rush) {showStatus('Choose a highlighted straight line with a clear first tile and an enemy beyond it.');return;}
+    const unit=selected;
+    busy=true;mode='idle';display();
+    await playRush(unit,rush,session);
+    if(session!==battle) return;
+    if(unit.escaped) selected=battle.family.find(standing) || unit;
+    inspected=selected;
+  } else if(unit?.enemy) {
     const skill=aimedSkill();
     if(selected.acted || (skill && selected.mp<skillCost(selected,skill)) || !inReach(selected,unit,skill)) {
       inspected=unit;showStatus(unit.name+' · Out of reach or action unavailable.');display();return;
@@ -734,10 +839,24 @@ async function endTurn() {
       await tween({kind:'daze',unit:guard,targets:[guard]},500,session);
       continue;
     }
-    const dest=battle.guardDestination(guard);
-    if(dest) await walk(guard,dest.x,dest.y,session);
+    let rushLine=battle.guardRush(guard);
+    if(!rushLine) {
+      const dest=battle.guardDestination(guard);
+      if(dest) await walk(guard,dest.x,dest.y,session);
+    }
     if(battle!==session) return;
     if(guard.dazed) { notices.push(guard.name+" slipped in a puddle."); continue; }
+    rushLine ??= battle.guardRush(guard);
+    if(rushLine) {
+      const {x,y}=rushLine.landing;
+      const rush=battle.rush(guard,x,y);
+      inspected=guard;
+      await playRush(guard,rush,session);
+      if(battle!==session) return;
+      notices.push(get('message').textContent);
+      display();
+      continue;
+    }
     const support=guard===battle.commander ? battle.commanderAction() : null;
     if(support){
       notices.push(support.kind==='order'?'“FIGHT!” Battle Frenzy raised the soldiers to level '+support.targets[0].level+'.':'Commander used a potion on '+support.targets[0].name+' (+'+support.amount+' HP).');
@@ -903,9 +1022,9 @@ function pick(event) {
   const r=field.getBoundingClientRect(),x=(event.clientX-r.left)*1200/r.width,y=(event.clientY-r.top)*675/r.height;
   const bodies=battle.units.filter(standing).sort((a,b)=>project(b.x,b.y).y-project(a.x,a.y).y);
   const u=bodies.find(u=>{
-    const p=project(u.x,u.y), img=sprites.get(u.model+(u.defending?'-def':''));
+    const p=project(u.x,u.y), img=sprites.get(u.model+(u.knockedDown?'-kneel':u.defending?'-def':''));
     if (!img.naturalWidth) return false;
-    const [, ,sw,sh,foot]=poseFrames[img.dataset.pose], scale=unitHeight[u.model]*(u.defending ? .89 : 1)/sh;
+    const [, ,sw,sh,foot]=poseFrames[img.dataset.pose], scale=unitHeight[u.model]*(u.knockedDown ? .72 : u.defending ? .89 : 1)/sh;
     const sx=Math.floor(foot+(x-p.x)*u.facing/scale), sy=Math.floor(sh+(y-p.y)/scale);
     return sx>=0 && sx<sw && sy>=0 && sy<sh && spriteMask(img).pixels[(sy*sw+sx)*4+3]>70;
   });
@@ -916,7 +1035,8 @@ field.addEventListener('click',e=>{keyboard=false;const p=pick(e);if(p) activate
 field.addEventListener('pointermove',e=>{
   if(busy) return; const p=pick(e), u=p && battle.at(p.x,p.y);
   const skill=aimedSkill(), count=strikeCount(selected,skill);
-  field.title=u?u.name+' · Lv. '+u.level+(u.enemy && inReach(selected,u,skill)?' · '+(count>1?count+' × ':'')+fmt(villageDamage(selected,u,skill))+' forecast damage':''):(p && wetTile(p.x,p.y)?'Wet ground · 10% slip chance':'');
+  const reachable=u && (skill==='piercingRush'?battle.rushLineAt(selected,u.x,u.y):inReach(selected,u,skill));
+  field.title=u?u.name+' · Lv. '+u.level+(u.enemy && reachable?' · '+(count>1?count+' × ':'')+fmt(villageDamage(selected,u,skill))+' forecast damage':''):(p && wetTile(p.x,p.y)?'Wet ground · 10% slip chance':'');
 });
 field.addEventListener('keydown',e=>{
   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
