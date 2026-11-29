@@ -10,7 +10,7 @@ const orderChance = .5;
 const chopCriticalChance = .2;
 const specialMove = { commander: 'Cross Slash', tint: 'Dar Ma Gyi Khote', pyae: '3 Sint Thoe', guard: '2 Sint Htoe' };
 const brotherTechniques = {
-  shoulderBreak: { owner: 'tint', name: 'Pa Khone Tite', hint: '+15% damage. Push a soldier back 1 tile and daze him for 2 turns.' },
+  shoulderBreak: { owner: 'tint', name: 'Pa Khone Tite', hint: '+15% damage. Push a soldier back 1 tile. A collision dazes both enemies for 2 turns.' },
   piercingRush: { owner: 'pyae', name: 'Hlan Soot Htoe', hint: 'Rush 1 clear tile. Hit enemies in the next 3 tiles.' }
 };
 const rushRanks = {
@@ -52,8 +52,8 @@ function villageUnit(id, name, model, level, rank, weapon, x, y, facing = 1) {
     get str() { return Math.round(5 * this.level * ranks[this.rank] * (this.valor ? 1.1 : 1)); },
     get def() { return this.defending ? Math.round(this.str * 1.3) : this.str; },
     enemy: model === 'guard' || model === 'commander',
-    moved: false, acted: false, defending: false, escaped: false, valor: false, dazeTurns: 0,
-    get dazed() { return this.dazeTurns > 0; } };
+    moved: false, acted: false, defending: false, escaped: false, valor: false, dazeTurns: 0, slipped: false,
+    get dazed() { return this.slipped || this.dazeTurns > 0; } };
 }
 function damageAtPower(attacker, target, multiplier) {
   const strength = attacker.str;
@@ -79,7 +79,12 @@ const wellTile = {x: 9, y: 5};
 const lanePuddles = new Set([squareKey(5,9), squareKey(6,5), squareKey(11,2)]);
 const wetTile = (x, y) => distance({x,y}, wellTile) === 1 || lanePuddles.has(squareKey(x,y));
 
+function endTurnOnSlip(unit) {
+  unit.slipped=true;
+  unit.moved=unit.acted=true;
+}
 function finishStatusTurn(unit) {
+  unit.slipped=false;
   unit.dazeTurns=Math.max(0,unit.dazeTurns-1);
   if (!unit.dazeTurns) unit.knockedDown=false;
 }
@@ -143,7 +148,7 @@ class VillageBattle {
     if (slipped) {
       path = path.slice(0, slipIndex + 1);
       ({x, y} = path[slipIndex]);
-      unit.dazeTurns = 2;
+      endTurnOnSlip(unit);
     }
     unit.facing = x === unit.x ? unit.facing : Math.sign(x - unit.x);
     Object.assign(unit, { x, y, moved: true });
@@ -169,21 +174,28 @@ class VillageBattle {
       hits.push(damage);
       target.hp = Math.max(0, target.hp - damage);
     }
-    const shoulder = skill==='shoulderBreak' && standing(target) && target.model==='guard';
+    const bash = skill==='shoulderBreak' && target.model==='guard';
+    const shoulder = bash && standing(target);
     const dazed = shoulder || skill===true && unit.weapon === 'Spear' && standing(target) &&
       this.random() < (unit.enemy ? 0.25 : 0.50);
     if (dazed) target.dazeTurns = Math.max(target.dazeTurns, shoulder ? 2 : 1);
     let pushedFrom = null;
-    if (shoulder) {
-      target.knockedDown=true;
+    let collidedWith = null;
+    if (bash) {
+      target.knockedDown=shoulder;
       const x = target.x + target.x - unit.x, y = target.y + target.y - unit.y;
-      if (this.clearTile(x,y)) {
+      const blocker = this.at(x,y);
+      if (blocker && blocker.enemy===target.enemy) {
+        collidedWith = blocker;
+        blocker.dazeTurns = Math.max(blocker.dazeTurns,2);
+        blocker.knockedDown = blocker.model==='guard';
+      } else if (shoulder && this.clearTile(x,y)) {
         pushedFrom = { x:target.x, y:target.y };
         Object.assign(target,{x,y});
       }
     }
     this.checkResult();
-    return { hits, critical, dazed, hookHand, shoulder, pushedFrom };
+    return { hits, critical, dazed, hookHand, shoulder, pushedFrom, collidedWith };
   }
   clearTile(x,y) {
     return onBoard(x,y) && (x!==wellTile.x || y!==wellTile.y) && !this.at(x,y);
@@ -202,12 +214,12 @@ class VillageBattle {
         const occupant=this.at(x,y);
         if (occupant && occupant.enemy!==unit.enemy) targets.push(occupant);
       }
-      if (targets.length) lines.push({landing,tiles,targets});
+      if (tiles.length) lines.push({landing,tiles,targets});
     }
     return lines;
   }
   rushLineAt(unit,x,y) {
-    return this.rushLines(unit).find(line =>
+    return this.rushLines(unit).find(line => line.targets.length &&
       [line.landing,...line.tiles].some(tile => tile.x===x && tile.y===y));
   }
   rush(unit,x,y) {
@@ -223,8 +235,7 @@ class VillageBattle {
     const slipped=wetTile(unit.x,unit.y) && this.random()<.10;
     const hits=[];
     if (slipped) {
-      unit.moved=true;
-      unit.dazeTurns=2;
+      endTurnOnSlip(unit);
     } else {
       for (const target of targets) {
         const damage=villageDamage(unit,target,'piercingRush');
@@ -299,7 +310,7 @@ class VillageBattle {
   guardRush(guard) {
     if (guard.model!=='guard' || !this.canAct(guard) || guard.acted || guard.mp<skillCost(guard,'piercingRush')) return null;
     const gatePatrol=this.guards.indexOf(guard)<3;
-    const lines=this.rushLines(guard).filter(line=>!gatePatrol || line.landing.x>=11);
+    const lines=this.rushLines(guard).filter(line=>line.targets.length && (!gatePatrol || line.landing.x>=11));
     lines.sort((a,b)=>b.targets.length-a.targets.length);
     const best=lines[0];
     // Keep close-range thrusts for a lone target. Rush a formation or a distant enemy.

@@ -175,7 +175,12 @@ function pose(u) {
       p.x+=dx*advance*thrust; p.y+=dy*advance*thrust-5*thrust;
       hit=t>.22 && t<.79;
     }
-    if (target===u && t>.46) {
+    if (visual.collidedWith && (u===target || u===visual.collidedWith)) {
+      const front=u===target, start=front ? .40 : .56;
+      const wave=Math.sin(Math.PI*Math.max(0,(t-start)/(1-start)));
+      const recoil=(front ? .48 : .18)*wave;
+      p.x+=dx*recoil; p.y+=dy*recoil;
+    } else if (target===u && t>.46) {
       const recoil=Math.sin(Math.PI*(t-.46)/.54);
       const finisher=skill && attacker.id==='pyae' && visual.hitIndex===2;
       p.x+=Math.sign(dx || 1)*(finisher?16:10)*recoil; p.y-=(finisher?7:4)*recoil;
@@ -231,8 +236,13 @@ function drawUnit(u) {
     const next=sprites.get(extended?'general-kick-heel':'general-kick-turn');
     if(next.naturalWidth) img=next;
   }
-  const tipped=visual?.kind==='strike' && visual.target===u && visual.shoulder && visual.t>.42;
-  const recovering=!gateScene && u.model==='guard' && u.knockedDown && (!visual?.shoulder || visual.target!==u || tipped);
+  let fallStart;
+  if(visual?.kind==='strike') {
+    if(visual.target===u && visual.shoulder) fallStart=.42;
+    if(visual.collidedWith===u && u.knockedDown) fallStart=.56;
+  }
+  const tipped=fallStart!==undefined && visual.t>fallStart;
+  const recovering=!gateScene && u.knockedDown && (fallStart===undefined || tipped);
   const kneeling=gateScene==='defeat' ? !u.enemy : gateScene && u.enemy;
   const guarding=u.defending && !gateScene && !(visual?.kind==='move' && visual.unit===u);
   if(guarding && sprites.get(u.model+'-def').naturalWidth) img=sprites.get(u.model+'-def');
@@ -245,13 +255,15 @@ function drawUnit(u) {
   const h=unitHeight[u.model] * (kneeling || recovering ? .72 : guarding ? .89 : hit ? .9 : 1);
   if (img.complete && img.naturalWidth) {
     const [sx,sy,sw,sh,foot]=poseFrames[img.dataset.pose];
-    const w=h*sw/sh, facing=gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing;
+    const w=h*sw/sh;
+    let facing=gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing;
+    if(visual?.kind==='slip' && visual.unit!==u) facing=Math.sign(actorPosition(visual.unit).x-p.x)||facing;
     groundShadow(img,{x:p.x,y:p.y+lift},h,facing);
     ctx.save(); ctx.translate(p.x,p.y); ctx.scale(facing,1);
     if (visual?.kind === 'slip' && visual.unit === u) {
       ctx.rotate(1.35 * Math.min(1, visual.t*5, (1-visual.t)*5));
     }
-    if(tipped) ctx.rotate(-.95*Math.sin(Math.PI*(visual.t-.42)/.58));
+    if(tipped) ctx.rotate(-.95*Math.sin(Math.PI*(visual.t-fallStart)/(1-fallStart)));
     if(kicking) {
       const windup=Math.sin(Math.PI*Math.min(1,visual.t/.12));
       ctx.scale(1+.05*windup,1-.11*windup);
@@ -280,16 +292,6 @@ function drawUnit(u) {
     }
     ctx.drawImage(img,sx,sy,sw,sh,-foot*h/sh,-h,w,h); ctx.restore();
   } else { ctx.fillStyle=color; ctx.fillRect(p.x-6,p.y-25,12,23); }
-  if(visual?.kind === 'slip' && visual.unit !== u && distance(u,visual.unit)<=3) {
-    ctx.save(); ctx.textAlign='center'; ctx.font='bold 16px Georgia';
-    ctx.lineWidth=3; ctx.strokeStyle='#432b26'; ctx.fillStyle='#fff1a8';
-    ctx.strokeText('?',p.x,p.y-h-5); ctx.fillText('?',p.x,p.y-h-5);
-    for(const dx of [-4,3]) {
-      ring({x:p.x+u.facing*5+dx,y:p.y-h*.69},3.3,4,'#382828','#fff',.8);
-      ring({x:p.x+u.facing*6+dx,y:p.y-h*.69},1,1.7,'#322620','#322620',.5);
-    }
-    ctx.restore();
-  }
   if(gateScene) return;
   drawStatus(u,p,h);
   const barWidth=30;
@@ -515,6 +517,47 @@ function drawPuddle(x,y) {
   ctx.beginPath();ctx.moveTo(-10,1);ctx.quadraticCurveTo(-6,2,0,0);
   ctx.moveTo(5,-2);ctx.lineTo(10,-2.6);ctx.strokeStyle='#efeac4b3';ctx.lineWidth=1;ctx.stroke();ctx.restore();
 }
+function drawSlipReactions(units) {
+  if(visual?.kind!=='slip') return;
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 25px Georgia';ctx.lineJoin='round';
+  for(const u of units) {
+    if(u===visual.unit || !standing(u)) continue;
+    const p=actorPosition(u), h=unitHeight[u.model]*(u.knockedDown ? .72 : u.defending ? .89 : 1);
+    const y=Math.max(14,p.y-h-13);
+    ctx.strokeStyle='#41251d';ctx.lineWidth=4;ctx.strokeText('?',p.x,y);
+    ctx.fillStyle='#fff0b6';ctx.fillText('?',p.x,y);
+  }
+  ctx.restore();
+}
+function drawRushLine({landing,tiles,targets}) {
+  const ready=targets.length>0;
+  ctx.save();
+  ctx.lineWidth=ready?2.5:1.5;
+  ctx.strokeStyle=ready?'#ffe298':'#a8ddf4';
+  ctx.fillStyle=ready?'#eda72870':'#27749655';
+  for(const tile of [landing,...tiles]) {
+    const path=tilePath(tile.x,tile.y);
+    ctx.fill(path);ctx.stroke(path);
+  }
+  const start=project(landing.x,landing.y), last=tiles.at(-1), end=project(last.x,last.y);
+  const length=Math.hypot(end.x-start.x,end.y-start.y);
+  ctx.translate(start.x,start.y);ctx.rotate(Math.atan2(end.y-start.y,end.x-start.x));
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const shaft=new Path2D();shaft.moveTo(0,0);shaft.lineTo(length,0);
+  const tip=new Path2D();tip.moveTo(length-10,-6);tip.lineTo(length,0);tip.lineTo(length-10,6);
+  if(!ready) ctx.setLineDash([6,6]);
+  ctx.strokeStyle='#26313b';ctx.lineWidth=ready?7:4;ctx.stroke(shaft);
+  ctx.strokeStyle=ready?'#ffe39b':'#b7e6ff';ctx.lineWidth=ready?3.5:2;ctx.stroke(shaft);
+  ctx.setLineDash([]);ctx.stroke(tip);
+  ctx.restore();
+}
+function rushPrompt(unit) {
+  const lines=battle.rushLines(unit);
+  if(lines.some(line=>line.targets.length)) return 'Tap a gold arrow or its guard to rush. Dashed blue arrows show empty lanes.';
+  const advice=unit.moved?'Choose another action this turn.':'Use Move to line up a guard 2–4 squares away with the first square clear.';
+  return (lines.length?'Blue arrows show your reach. No guard is in line. ':'The rush path is blocked. ')+advice;
+}
 function paint() {
   ctx.clearRect(0,0,field.width,field.height);
   const canChoose=!busy && !choosingSkill && !battle.result && battle.phase==='family' && standing(selected) && !selected.dazed;
@@ -522,15 +565,7 @@ function paint() {
   const targets=canChoose && !selected.acted && (mode==='attack'||aimedSkill()) ? battle.targets(selected,aimedSkill()) : [];
   for(const [dx,dy] of directions) drawPuddle(wellTile.x+dx,wellTile.y+dy);
   if(canChoose && mode==='piercingRush' && !selected.acted) {
-    for(const {landing,tiles} of battle.rushLines(selected)) {
-      ctx.lineWidth=1.5;
-      for(const tile of [landing,...tiles]) {
-        const step=tile===landing, path=tilePath(tile.x,tile.y);
-        ctx.fillStyle=step?'#2388a966':'#ee9e3740';
-        ctx.strokeStyle=step?'#9debfa':'#ffda8e';
-        ctx.fill(path);ctx.stroke(path);
-      }
-    }
+    for(const line of battle.rushLines(selected)) drawRushLine(line);
   }
   if(showMoves) {
     const routes=battle.routes(selected);
@@ -568,6 +603,7 @@ function paint() {
     drawUnit(u);
   }
   if(!wellDrawn) drawWell();
+  drawSlipReactions(visible);
   // Mark the units themselves when targeting, keeping the terrain unobstructed.
   for(const target of targets) {
     const at=actorPosition(target), height=unitHeight[target.model]*(target.defending ? .89 : 1);
@@ -595,6 +631,7 @@ function display() {
   const effects=[];
   if(u.defending) effects.push('Def · +30% DEF until next turn');
   if(u.valor) effects.push('Valor · +10% STR / DEF · '+(battle.valorReady-battle.turn)+' rounds left');
+  if(u.slipped) effects.push('Slipped · recovers next turn');
   if(u.dazeTurns) effects.push('Dazed · '+u.dazeTurns+' turn'+(u.dazeTurns===1?'':'s'));
   if(u.model==='guard' && battle.ordersGiven) effects.push('Battle Frenzy · +'+(u.level-soldierLevel)+' levels'+(u.level===battle.commander.level?' · capped':''));
   if(u===battle.commander) {
@@ -694,10 +731,12 @@ async function setMode(cmd) {
     mode=cmd;
     const skill=aimedSkill();
     const action=skill?villageSkillName(selected,skill)+' · '+skillCost(selected,skill)+' MP':cmd==='attack'?selected.weapon:'';
-    const instruction=cmd==='piercingRush' ? brotherTechniques[cmd].hint+' Each survivor has a 10% daze chance.' : brotherTechniques[cmd]?.hint;
-    if(instruction) {
-      const prompt=battle.targets(selected,skill).length ?
-        (cmd==='piercingRush'?'Choose a highlighted line.':'Choose a highlighted guard.') : 'No target in reach.';
+    const instruction=brotherTechniques[cmd]?.hint;
+    if(cmd==='piercingRush') {
+      cursor={x:selected.x,y:selected.y};
+      showStatus(action+' · '+rushPrompt(selected));
+    } else if(instruction) {
+      const prompt=battle.targets(selected,skill).length?'Choose a highlighted guard.':'No target in reach.';
       showStatus(action+' · '+instruction+' '+prompt);
     } else showStatus(cmd==='move'?'Choose a blue tile. Gold tiles mark the village entrance.':action+' · '+(battle.targets(selected,skill).length?'Choose a highlighted guard.':'Move closer to a guard.'));
   }
@@ -724,7 +763,7 @@ function tween(effect, duration, session) {
     return new Promise(resolve=>setTimeout(()=>{
       if(battle===session){visual=null;paint();}
       resolve();
-    },400));
+    },effect.kind==='slip'?duration:400));
   }
   return new Promise(resolve=>{
     const start=performance.now();
@@ -737,18 +776,34 @@ function tween(effect, duration, session) {
     requestAnimationFrame(frame);
   });
 }
+const slipLines={en:'Oh no, I slipped!', my:'ဟဲ့ ဟဲ့၊ ချော်ပြီ!'};
+const slipLanguage=get('slipLanguage'), slipSpeech=get('slipSpeech');
+slipLanguage.value=new URLSearchParams(location.search).get('lang')==='my'?'my':'en';
+slipLanguage.onchange=()=>{
+  const url=new URL(location.href);
+  url.searchParams.set('lang',slipLanguage.value);
+  history.replaceState(history.state,'',url);
+};
+async function playSlip(unit,session) {
+  slipSpeech.lang=slipLanguage.value;
+  slipSpeech.textContent=slipLines[slipLanguage.value];
+  slipSpeech.hidden=false;
+  const foot=project(unit.x,unit.y), width=field.clientWidth;
+  const actorX=foot.x*width/1200;
+  const left=Math.max(3,Math.min(width-slipSpeech.offsetWidth-3,actorX-slipSpeech.offsetWidth/2));
+  slipSpeech.style.left=left+'px';
+  slipSpeech.style.top=Math.max(3,(foot.y-unitHeight[unit.model]-6)*field.clientHeight/675-slipSpeech.offsetHeight)+'px';
+  slipSpeech.style.setProperty('--tail',Math.max(6,Math.min(slipSpeech.offsetWidth-12,actorX-left-4))+'px');
+  showStatus(unit.name+' slipped and can act again next turn.');
+  await tween({kind:'slip',unit},1450,session);
+  if(battle===session) slipSpeech.hidden=true;
+}
 async function walk(u,x,y,session) {
   const movement=battle.move(u,x,y);
   if(!movement) return false;
   const points=[movement.from,...movement.path];
   await tween({kind:'move',unit:u,points},Math.min(650,points.length*125),session);
-  if(movement.slipped && session===battle) {
-    for(const other of battle.units.filter(standing)) {
-      if(other !== u && distance(other,u)<=3) other.facing=Math.sign(project(u.x,u.y).x-project(other.x,other.y).x)||other.facing;
-    }
-    showStatus(u.name+' slipped in a puddle and is dazed!');
-    await tween({kind:'slip',unit:u},1000,session);
-  }
+  if(movement.slipped && session===battle) await playSlip(u,session);
   return true;
 }
 async function hit(u,target,skill,session) {
@@ -765,14 +820,17 @@ async function hit(u,target,skill,session) {
   for(const damage of result.hits){
     let duration=skill==='backKick'?900:u.enemy?470:650;
     if (skill && u.weapon==='Spear') duration=u.id==='pyae'?[265,300,465][hitIndex]:245;
-    await tween({kind:'strike',attacker:u,target,damage,skill,name:skill?name:null,hitIndex,hpBeforeHit,hookHand:result.hookHand,critical:result.critical,shoulder:result.shoulder,pushedFrom:result.pushedFrom},duration,session);
+    await tween({kind:'strike',attacker:u,target,damage,skill,name:skill?name:null,hitIndex,hpBeforeHit,hookHand:result.hookHand,critical:result.critical,shoulder:result.shoulder,pushedFrom:result.pushedFrom,collidedWith:result.collidedWith},duration,session);
     if(session!==battle) return;
     hpBeforeHit-=damage;
     hitIndex++;
   }
-  showStatus(u.name+' · '+name+(result.critical?' · Critical!':'')+' · '+result.hits.map(fmt).join(' + ')+' damage to '+target.name+
-    (!target.hp?' · defeated.':result.shoulder?(result.pushedFrom?' · pushed back 1 tile':' · held in place')+' and dazed for 2 turns.':result.dazed?' · dazed for one turn.':' ('+fmt(target.hp)+' HP left).'));
-
+  let outcome=' ('+fmt(target.hp)+' HP left).';
+  if(!target.hp) outcome=' · defeated.';
+  else if(result.shoulder) outcome=(result.pushedFrom?' · pushed back 1 tile':' · held in place')+' and dazed for 2 turns.';
+  else if(result.dazed) outcome=' · dazed for one turn.';
+  if(result.collidedWith) outcome+=' '+result.collidedWith.name+' was caught in the collision and dazed for 2 turns.';
+  showStatus(u.name+' · '+name+(result.critical?' · Critical!':'')+' · '+result.hits.map(fmt).join(' + ')+' damage to '+target.name+outcome);
 }
 function rushLabel(unit) {
   return villageSkillName(unit,'piercingRush')+' · '+rushRanks[unit.model].name;
@@ -782,9 +840,9 @@ async function playRush(unit,rush,session) {
   if(rush.slipped) {
     await tween({kind:'move',unit,points:[rush.from,rush.landing]},250,session);
     if(session!==battle) return;
-    await tween({kind:'slip',unit},700,session);
+    await playSlip(unit,session);
     if(session!==battle) return;
-    showStatus(unit.name+' slipped during '+name+'.');
+    showStatus(unit.name+' slipped during '+name+' and can act again next turn.');
   } else {
     await tween({kind:'rush',unit,name,...rush},860,session);
     if(session!==battle) return;
@@ -802,7 +860,7 @@ async function activate(x,y,unit=battle.at(x,y)) {
   const session=battle;
   if(mode==='piercingRush') {
     const rush=battle.rush(selected,x,y);
-    if(!rush) {showStatus('Choose a highlighted straight line with a clear first tile and an enemy beyond it.');return;}
+    if(!rush) {showStatus(rushPrompt(selected));return;}
     const unit=selected;
     busy=true;mode='idle';display();
     await playRush(unit,rush,session);
@@ -819,7 +877,7 @@ async function activate(x,y,unit=battle.at(x,y)) {
     busy=true;display();await walk(selected,x,y,session);
     if(session!==battle) return;
 
-    showStatus(selected.name+(selected.dazed?' slipped and is dazed.':selected.escaped?' reached the village entrance.':' moved. Choose an action or another relative.'));
+    showStatus(selected.name+(selected.slipped?' slipped and can act again next turn.':selected.escaped?' reached the village entrance.':' moved. Choose an action or another relative.'));
     if(selected.escaped) selected=battle.family.find(standing) || selected;
     inspected=selected;mode='idle';
   } else {showStatus(mode==='move'?'Choose an unoccupied blue tile within three steps.':mode==='idle'?'Choose Move, Attack, Skills, or Def.':'Choose a guard marked in gold.');return;}
@@ -983,6 +1041,7 @@ async function gateEnding(session) {
   get('gateTalk').hidden=true;
 }
 function start() {
+  slipSpeech.hidden=true;
   choosingSkill=false;
   advanceDialogue?.(true); advanceDialogue=null; gateScene='';
   get('gateTalk').hidden=true;
@@ -1028,8 +1087,14 @@ function pick(event) {
     const sx=Math.floor(foot+(x-p.x)*u.facing/scale), sy=Math.floor(sh+(y-p.y)/scale);
     return sx>=0 && sx<sw && sy>=0 && sy<sh && spriteMask(img).pixels[(sy*sw+sx)*4+3]>70;
   });
-  if(u) return {x:u.x,y:u.y,unit:u};
-  for(let ty=firstVillageRow;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) if(onBoard(tx,ty) && ctx.isPointInPath(tilePath(tx,ty),x*renderScale,y*renderScale)) return {x:tx,y:ty};
+  const body=u && {x:u.x,y:u.y,unit:u};
+  if(body && (mode!=='piercingRush' || (u.enemy && battle.rushLineAt(selected,u.x,u.y)))) return body;
+  for(let ty=firstVillageRow;ty<villageHeight;ty++) for(let tx=0;tx<villageWidth;tx++) {
+    if(!onBoard(tx,ty) || !ctx.isPointInPath(tilePath(tx,ty),x*renderScale,y*renderScale)) continue;
+    if(body && !battle.rushLineAt(selected,tx,ty)) return body;
+    return {x:tx,y:ty};
+  }
+  return body;
 }
 field.addEventListener('click',e=>{keyboard=false;const p=pick(e);if(p) activate(p.x,p.y,p.unit);});
 field.addEventListener('pointermove',e=>{

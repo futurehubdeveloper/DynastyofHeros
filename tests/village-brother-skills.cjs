@@ -100,8 +100,7 @@ function position(unit) { return [unit.x,unit.y]; }
   place(pyae,5,5);place(a,7,5);
   assert.equal(battle.rush(pyae,7,5).slipped,true);
   assert.equal(a.hp,a.maxHp);
-  assert.equal(pyae.dazeTurns,2);
-  battle.startGuards(); battle.nextRound();
+  assert.ok(pyae.slipped && pyae.acted && pyae.moved);
   assert.equal(battle.canAct(pyae),false);
   battle.startGuards(); battle.nextRound();
   assert.equal(battle.canAct(pyae),true);
@@ -138,5 +137,84 @@ function position(unit) { return [unit.x,unit.y]; }
     assert.equal(dazed,false);
     assert.equal(target.hp,target.maxHp-villageDamage(c,target,'piercingRush'));
   }
+}
+{
+  // From the actual opening square Pyae can preview his reach, then move into an attack.
+  const battle=new VillageBattle(() => .9), pyae=battle.family[2];
+  const previews=battle.rushLines(pyae), mp=pyae.mp;
+  assert.equal(previews.length,4);
+  assert.ok(previews.every(line=>line.tiles.length && !line.targets.length));
+  assert.equal(battle.rush(pyae,3,3),null);
+  assert.equal(pyae.mp,mp);
+  assert.equal(pyae.acted,false);
+  assert.ok(battle.move(pyae,2,4));
+  const guard=battle.at(2,7);
+  for (const y of [5,6,7,8]) assert.ok(battle.rushLineAt(pyae,2,y).targets.includes(guard));
+  const result=battle.rush(pyae,2,5);
+  assert.equal(result.hits[0].target,guard);
+}
+{
+  const {battle,pyae,c}=fixture();
+  place(pyae,0,9);
+  assert.ok(battle.rushLines(pyae).every(line=>line.tiles.length>0));
+  for (const unit of battle.family) unit.escaped=true;
+  battle.startGuards();
+  assert.equal(battle.guardRush(c),null);
+}
+for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+  const {battle,tint,a,b,c}=fixture();
+  place(tint,5,4);place(a,5+dx,4+dy);place(b,5+2*dx,4+2*dy);place(c,5+3*dx,4+3*dy);
+  const hp=b.hp;
+  assert.equal(battle.strike(tint,a,'shoulderBreak').collidedWith,b);
+  assert.deepEqual(position(a),[5+dx,4+dy]);
+  assert.deepEqual(position(b),[5+2*dx,4+2*dy]);
+  assert.equal(b.hp,hp);
+  assert.equal(c.dazeTurns,0);
+  for(const turns of [2,1]) {
+    battle.startGuards();
+    for(const unit of [a,b]) {
+      assert.equal(unit.dazeTurns,turns);
+      assert.equal(battle.canAct(unit),false);
+      assert.ok(unit.knockedDown);
+    }
+    battle.nextRound();
+  }
+  assert.ok(!a.dazed && !b.dazed);
+}
+{
+  const {battle,tint,pyae,a}=fixture();
+  place(pyae,4,2);
+  assert.equal(battle.strike(tint,a,'shoulderBreak').collidedWith,null);
+  assert.equal(pyae.dazeTurns,0);
+}
+{
+  const {battle,tint,a,b}=fixture();
+  place(b,4,2);a.hp=1;
+  assert.equal(battle.strike(tint,a,'shoulderBreak').collidedWith,b);
+  assert.equal(a.hp,0);
+  assert.equal(b.dazeTurns,2);
+}
+{
+  const {battle,general,tint,pyae}=fixture(()=>0);
+  tint.hp=pyae.hp=0;
+  place(general,4,9);
+  const fall=battle.move(general,6,9);
+  assert.equal(fall.slipped,true);
+  assert.deepEqual(position(general),[5,9]);
+  assert.equal(battle.result,'');
+  assert.equal(battle.defend(general),false);
+  battle.startGuards();battle.nextRound();
+  assert.ok(!general.slipped && !general.dazed && !general.acted && !general.moved);
+  assert.ok(battle.move(general,6,9));
+  assert.equal(battle.defend(general),true);
+}
+{
+  const {battle,c}=fixture(()=>0);
+  place(c,4,9);
+  battle.startGuards();
+  assert.equal(battle.move(c,5,9).slipped,true);
+  assert.equal(battle.canAct(c),false);
+  battle.nextRound();battle.startGuards();
+  assert.ok(battle.move(c,6,9));
 }
 console.log('Village brother skills passed');

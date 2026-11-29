@@ -105,6 +105,17 @@ dialog::backdrop { background:#080706ba; }
 @media(max-width:520px) { #missionBriefing {width:94vw;} .briefing-rules {grid-template-columns:1fr;} }
 
 .battlefield { position:relative; }
+.slip-speech {
+  position:absolute; z-index:3; width:max-content; max-width:95%; pointer-events:none;
+  border:1px solid #946b35; border-radius:9px; padding:.2em .65em;
+  background:#fff0c9; color:#402b1a; box-shadow:0 2px 3px #2b1a1780;
+  font:700 clamp(13px,1.35vw,21px)/1.5 Georgia,"Myanmar Text","Noto Sans Myanmar",serif;
+}
+.slip-speech::after {
+  content:""; position:absolute; left:var(--tail); bottom:-5px; width:7px; height:7px;
+  background:#fff0c9; border:solid #946b35; border-width:0 1px 1px 0; transform:rotate(45deg);
+}
+
 .battle-stage:has(#gateTalk:not([hidden])) .hud,.battle-stage:has(#gateTalk:not([hidden])) .objective {visibility:hidden;}
 
 #gateTalk {
