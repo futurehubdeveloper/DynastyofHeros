@@ -313,17 +313,35 @@ const PalaceWalker = (() => {
       ctx.putImageData(frame,0,0);
     };
   }
+  function strideLength(j,h,gait) {
+    const run=gait==='run';
+    if(!j?.nearThigh) return .63;
+    const length=side=>{
+      const hip=j[side+'Thigh'], knee=j[side+'Shin'], ankle=j[side+'Foot'];
+      return Math.hypot(knee[0]-hip[0],knee[1]-hip[1])+Math.hypot(ankle[0]-knee[0],ankle[1]-knee[1]);
+    };
+    return Math.min(run ? .64 : .51,(length('near')+length('far'))/(2*h)*(run ? 1.60 : 1.35));
+  }
   // Feet trace a support phase at map speed, then clear the ground on return.
   // Solve each leg to its ankle target so the two strides have equal reach.
   function modelPose(model, pose) {
     const j=model.joints, h=model.height, amount=pose.amount||0, phase=(pose.cycles||0)%1;
     const run=pose.action==='run', t=pose.seconds||0, rise=pose.rise||0;
     const step=Math.cos(2*Math.PI*phase), arms=pose.action==='throw' || pose.throwProgress!==undefined;
-    const chest=amount*(run?.092:.042), talking=['speak','guide','command','plead'].includes(pose.action);
+    const carrying=!!j.held && !!j.nearThigh;
+    const chest=amount*(carrying ? .015 : run ? .075 : .030), talking=['speak','guide','command','plead'].includes(pose.action);
     const hip=identity.slice();
-    hip[7]=h*(amount*(.034+.009*Math.cos(4*Math.PI*phase)) + rise*.07);
-    const body=joint(hip,j.body,chest+(pose.action==='bow'?.065*Math.sin(Math.min(1,t)*Math.PI/2):0));
-    const b={pelvis:hip,body,head:joint(body,j.head,-chest*.7+(talking?.018*Math.sin(3*t):0))};
+    // The supporting leg extends as the body passes over it. A constant
+    // downward offset here crouches the entire cast, even at mid-stance.
+    const stride=strideLength(j,h,pose.action);
+    // Carry weight over the supporting foot. The shoulders counter the step,
+    // while the head and a held child remain comparatively steady.
+    hip[3]=j.nearThigh ? amount*h*(carrying ? .004 : .009)*Math.sin(phase*2*Math.PI) : 0;
+    const twist=amount*(carrying ? .013 : .047)*step;
+    const legSpan=j.nearThigh ? j.nearFoot[1]-j.nearThigh[1] : h*.3;
+    hip[7]=legSpan*amount*((run?.025:.004)+(run?.025:.005)*Math.cos(4*Math.PI*phase))+rise*h*.07;
+    const body=joint(hip,j.body,chest+(pose.action==='bow'?.065*Math.sin(Math.min(1,t)*Math.PI/2):0),twist);
+    const b={pelvis:hip,body,head:joint(body,j.head,-chest*.7+(talking?.018*Math.sin(3*t):0),-twist*.78)};
     if(j.held) b.held=joint(body,j.held,.012*amount*Math.cos(4*Math.PI*phase));
     if(!j.nearThigh) {
       const read=pose.action==='read', react=pose.action==='react' || pose.action==='call';
@@ -344,25 +362,29 @@ const PalaceWalker = (() => {
       const thigh=side+'Thigh',shin=side+'Shin',foot=side+'Foot';
       const [hx,hy]=j[thigh], [kx,ky]=j[shin], [ax,ay]=j[foot];
       const l1=Math.hypot(kx-hx,ky-hy),l2=Math.hypot(ax-kx,ay-ky);
-      // Shorter steps under a long skirt or a swaddled baby.
-      const stride=Math.min(.63,(l1+l2)/h*1.62);
-      const dx=ax-hx+h*(travel*stride*amount+rise*.038);
-      const dy=ay-hy-hip[7]-h*(run?.092:.061)*lift*amount;
-      const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2-.01,Math.hypot(dx,dy)));
+      const center=(j.nearFoot[0]+j.farFoot[0])/2;
+      // Ease from the authored three-quarter stance onto two parallel foot
+      // tracks. Keep a small perspective offset between left and right.
+      const track=ax+amount*(center-ax)*.64;
+      const dx=track-hx-hip[3]+h*(travel*stride*amount+rise*.038);
+      const dy=ay-hy-hip[7]-(l1+l2)*(run?.15:.055)*lift*amount;
+      const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2,Math.hypot(dx,dy)));
       const flex=Math.acos(Math.max(-1,Math.min(1,(l1*l1+distance*distance-l2*l2)/(2*l1*distance))));
-      const upper=Math.atan2(dy,dx)-flex;
-      const lower=Math.atan2(dy-l1*Math.sin(upper),dx-l1*Math.cos(upper));
-      const angle1=upper-Math.atan2(ky-hy,kx-hx), angle2=lower-Math.atan2(ay-ky,ax-kx);
-      const activation=Math.min(1,(amount+rise)*6);
-      b[thigh]=joint(hip,j[thigh],angle1*activation);
-      b[shin]=joint(b[thigh],j[shin],(angle2-angle1)*activation);
-      const pitch=p<support ? .20*Math.max(0,(p/support-.7)/.3) : .42*lift;
-      b[foot]=joint(b[shin],j[foot],amount*pitch-angle2*activation);
+      const direction=Math.atan2(dy,dx), upper=direction-flex;
+      const lower=Math.atan2(distance*Math.sin(direction)-l1*Math.sin(upper),distance*Math.cos(direction)-l1*Math.cos(upper));
+      const blend=Math.min(1,(amount+rise)*4);
+      const angle1=(upper-Math.atan2(ky-hy,kx-hx))*blend, angle2=(lower-Math.atan2(ay-ky,ax-kx))*blend;
+      b[thigh]=joint(hip,j[thigh],angle1);
+      b[shin]=joint(b[thigh],j[shin],angle2-angle1);
+      const pitch=p<support ? .12*Math.max(0,(p/support-.72)/.28) : (run?.34:.17)*lift;
+      b[foot]=joint(b[shin],j[foot],amount*pitch-angle2);
       const arm=side+'Upper',lowerArm=side+'Lower';
       if(!j[arm]) continue;
       const grip=near && j.weapon, counter=step*(near?1:-1);
-      let shoulder=amount*(grip ? .09*counter : (near ? .45 : .25)*counter);
-      let elbow=-amount*(grip ? .20 : (run?.54:.28)*(1-.38*counter));
+      let shoulder=amount*(grip ? .07*counter : (run?.36:.21)*counter);
+      let elbow=-amount*(grip ? .10 : (run?.30:.10)*(1-.32*counter));
+      const extendedPalm=!near && j.farHand[1]<j.farLower[1] && !grip;
+      if(extendedPalm){shoulder+=amount*.96;elbow+=amount*.36;}
       if(talking && near && !grip) { shoulder-=.10; elbow-=.17; }
       if(near && arms) {
         const p=pose.throwProgress||0;
@@ -418,5 +440,5 @@ const PalaceWalker = (() => {
       }
     };
   }
-  return {bind,bindModel};
+  return {bind,bindModel,strideLength};
 })();

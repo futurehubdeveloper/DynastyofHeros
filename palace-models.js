@@ -2,9 +2,9 @@
 // joint weights, indexed geometry, and one self-contained costume material.
 const PalaceModels = (() => {
   const loaded = new Map();
-  const ids = ['palace-guard','escort','saw-speaking','mother','maya','kan','pone-nar','saw-reading','saw-throne'];
+  const ids = ['palace-guard','patrol','escort','saw-speaking','mother','maya','kan','pone-nar','saw-reading','saw-throne'];
   async function load(id) {
-    const response = await fetch('assets/game/palace-models/'+id+'.glb');
+    const response = await fetch('assets/game/palace-models/'+id+'.glb?v=natural-stance');
     if (!response.ok) throw new Error('Could not load '+id);
     const file = await response.arrayBuffer(), header = new DataView(file);
     const jsonBytes = header.getUint32(12,true);

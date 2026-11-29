@@ -152,11 +152,20 @@ const PalaceMotion = (() => {
     if (!walkers.has(key)) {
       const surface=document.createElement('canvas');
       surface.height=492;
-      surface.width=Math.round(surface.height*2*rig.size[0]/(1.4*rig.size[1]));
+      const aspect=solid ? solid.width/solid.height : rig.size[0]/rig.size[1];
+      surface.width=Math.round(surface.height*2*aspect/1.4);
       walkers.set(key,{surface,paint:solid ? PalaceWalker.bindModel(surface,solid) : PalaceWalker.bind(surface,id,rig,atlas)});
     }
     return walkers.get(key);
   }
-  return {ready, draw, size:id=>cast?.[id]?.size,
+  function size(id) {
+    const model=typeof PalaceModels!=='undefined' && PalaceModels.get(id);
+    return model ? [model.width,model.height] : cast?.[id]?.size;
+  }
+  function stride(id,gait) {
+    const rig=cast?.[id];
+    return rig && typeof PalaceWalker!=='undefined' ? PalaceWalker.strideLength(rig.joints,rig.size[1],gait) : .63;
+  }
+  return {ready, draw, size, stride,
     hasModel:id=>typeof PalaceModels!=='undefined' && !!PalaceModels.get(id)};
 })();

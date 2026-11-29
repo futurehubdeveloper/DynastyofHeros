@@ -6,7 +6,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname,'..');
 const directory = path.join(root,'assets/game/palace-models');
-const required = ['palace-guard','escort','saw-speaking','saw-reading','saw-throne','mother','maya','kan','pone-nar'];
+const costume=JSON.parse(fs.readFileSync(path.join(root,'assets/game/palace-motion/cast.json')));
+const required = ['palace-guard','patrol','escort','saw-speaking','saw-reading','saw-throne','mother','maya','kan','pone-nar'];
 const walker = vm.runInNewContext(fs.readFileSync(path.join(root,'palace-walker.js'),'utf8')+'\nPalaceWalker',
   {document:{createElement:()=>({getContext:()=>null})}});
 const canvas = {width:96,height:128,getContext:()=>({
@@ -36,7 +37,18 @@ for(const id of required) {
   const j=data.extras.pivots, [width,height]=data.extras.size;
   if(!j.nearThigh) {
     assert(seams.size>0,id+' needs a continuous skin for its seated pose');
+    if (id==='saw-throne') {
+      const xy=attribute('POSITION',Float32Array,3);
+      for(let i=0;i<xy.length/3;i++){
+        const x=xy[i*3],y=xy[i*3+1];
+        if(y<.5 || Math.abs(x)>.32)
+          assert(weights[4*i+(names[bones[4*i]]==='pelvis'?0:1)]>.999,'Feet, chair and tables must stay grounded.');
+      }
+    }
     continue;
+  }
+  for(const side of ['near','far']){
+    assert.deepEqual(j[side+'Foot'].slice(0,2),costume[id].joints[side+'Foot'],id+' changed its standing foot placement');
   }
   const markers=['nearFoot','farFoot'];
   for(const side of ['near','far']) {
@@ -49,6 +61,10 @@ for(const id of required) {
   const slots=new Uint8Array(markers.length*4);
   markers.forEach((k,i)=>{slots[4*i]=names.indexOf(k.replace('Hand','Lower'));});
   const draw=walker.bindModel(canvas,{joints:j,names,mesh,width,height,bones:slots,weights:new Float32Array(slots.length)});
+  draw({action:'listen',cycles:.5,amount:0});
+  const idle=Array.from(mesh.projected);
+  const scale=canvas.height/(1.4*height);
+  assert(Math.abs(idle[0]-idle[5]-(j.nearFoot[0]-j.farFoot[0])*scale)<.01,id+' collapsed its stance');
   const poses=[];
   for(let i=0;i<32;i++){
     draw({action:'walk',cycles:i/32,amount:1});
@@ -60,7 +76,9 @@ for(const id of required) {
     const xs=poses.map(p=>p[i]);
     assert(Math.max(...xs)-Math.min(...xs)>1,id+' froze '+k);
   });
+  draw({action:'listen',amount:0});
+  assert.deepEqual(Array.from(mesh.projected),idle,id+' kept a moving posture after stopping');
   const separation=poses.map(p=>p[0]-p[1]);
   assert(Math.max(...separation)>0 && Math.min(...separation)<0,id+' must alternate the lead foot');
 }
-console.log('Nine palace models have bound vertices, blended joints and alternating foot contacts.');
+console.log('Ten palace models have bound vertices, blended joints and alternating foot contacts.');

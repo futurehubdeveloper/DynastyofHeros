@@ -78,7 +78,7 @@ async function main() {
   scope.begin = showIntro => { assert.equal(showIntro, false); handoffs++; };
   vm.runInContext(read('palace-opening.js'), scope);
   const room = () => byId('palaceStory').dataset.room;
-  const actor = label => byId('storyActors').children.find(node => node.children[0].alt === label);
+  const actor = label => byId('storyActors').children.find(node => node.children[0]?.alt === label);
   const xpos = label => parseFloat(actor(label).style.left);
   const firstPassage = byId('storyPassage').textContent;
   until(() => byId('storyPassage').textContent !== firstPassage);
@@ -107,11 +107,13 @@ async function main() {
   assert.equal(xpos('Prince Min Saw'),35);
   until(() => xpos('Prince Min Saw')>50);
   assert.equal(room(),'study');
+  until(() => Math.abs(xpos('Palace Guard')-90.5)<.01);
+  assert.equal(parseFloat(actor('Palace Guard').style.top),57.2,'wait on interior floorboards');
   until(() => xpos('Prince Min Saw')>100);
   until(() => room() === 'sitting');
-  const throne = xpos('Prince Min Saw');
-  assert(throne-xpos('Fruit beside the left armrest') < 10);
-  assert(xpos('Jug and cup beside the right armrest')-throne < 10);
+  assert(actor('Prince Min Saw').children[0].src.includes('saw-throne.webp'));
+  assert(!actor('Fruit beside the left armrest') && !actor('Jug and cup beside the right armrest'),
+    'Side tables reside on the same fixed set as the seated prince.');
   const entrance = xpos('Pone Nar');
   until(() => !byId('storyTalk').hidden);
   assert(xpos('Pone Nar') > entrance + 5);

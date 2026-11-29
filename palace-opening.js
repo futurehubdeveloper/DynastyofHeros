@@ -23,7 +23,7 @@
       ],
       cast: [
         { id: 'saw', sprite: 'saw-reading', x: 35, y: 74, h: 24 },
-        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3, entrance: [[98.3,48.3],[93,52.7],[80,63],[65,71]] }
+        { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 65, y: 71, h: 34, left: true, enters: 3, entrance: [[100.8,44],[96.2,48.4],[90.5,57.2],[80,63],[65,71]] }
       ],
       lines: [
         { text: 'Long after the palace lamps were lit, Prince Min Saw sat reading.' },
@@ -37,12 +37,8 @@
     },
     {
       room: 'sitting', title: 'The next morning · The prince’s living room',
-      props: [
-        { sprite: 'fruit-stand', label: 'Fruit beside the left armrest', x: 74.4, y: 66.7, h: 10.3 },
-        { sprite: 'drink-stand', label: 'Jug and cup beside the right armrest', x: 91.9, y: 66.8, h: 13.1 }
-      ],
       cast: [
-        { id: 'saw', sprite: 'saw-throne', portrait: 'saw-seated', x: 83.2, y: 68, h: 34, left: true },
+        { id: 'saw', sprite: 'saw-throne', portrait: 'saw-seated', x: 80.5, y: 72, h: 38, left: true },
         { id: 'seer', sprite: 'pone-nar', portrait: 'pone-nar-portrait', x: 58, y: 70, h: 31, enters: 0, entry: [[-4,0],[-2,0],[0,0]] },
         { id: 'guard', sprite: 'palace-guard', portrait: 'palace-guard-portrait', x: 41, y: 65, h: 29, enters: 3, entry: [[-4,0],[-2,0],[0,0]] }
       ],
@@ -71,7 +67,7 @@
     }
   ];
 
-  const spriteUrl = key => ASSETS[key] || art + key + '.webp';
+  const spriteUrl = key => ASSETS[key] || art + key + '.webp' + (key === 'saw-throne' ? '?v=audience-seat' : '');
   // Floor cells project onto the palace artwork. Each room owns its cast and
   // scripted routes. The courtyard uses the same route sampler with player-selected tiles.
   const roomFloor = {
@@ -134,7 +130,13 @@
       el('storyActors').append(node);
       if (item.id) actors.set(item.id, { ...item, node, model, baseY:item.y, mark:roomFloor.at(item.x,item.y) });
     }
-    if (scene.room === 'study') el('storyActors').append(waterSurface('wall-water'));
+    if (scene.room === 'study') {
+      el('storyActors').append(waterSurface('wall-water'));
+      const doorway=document.createElement('div');
+      doorway.className='study-doorway';
+      doorway.setAttribute('aria-hidden','true');
+      el('storyActors').append(doorway);
+    }
     const upcoming = scenes[sceneIndex + 1];
     if (upcoming) {
       preload(art + upcoming.room + '.webp');
@@ -147,6 +149,8 @@
   function drawModel(actor, line) {
     const size = motion?.size(actor.sprite);
     if (!size || actor.node.hidden) return;
+    // While the audience model loads, its full-resolution scene art is visible.
+    if (actor.sprite === 'saw-throne' && !motion.hasModel(actor.sprite)) return;
     if (!actor.surface) {
       const canvas = document.createElement('canvas');
       canvas.width = size[0]*2;
@@ -227,7 +231,7 @@
       const floor=roomFloor.project(tile);
       return {x:floor.x*16,y:floor.y*9,height:actor.h*9*depthAt(actor,floor.y)};
     };
-    const route=makePalaceRoute(tiles[0],tiles.slice(1),place,gait==='run' ? 530 : 660);
+    const route=makePalaceRoute(tiles[0],tiles.slice(1),place,gait==='run' ? 530 : 660,motion.stride(actor.sprite,gait));
     actor.journey={route,start:sceneTime+delay,faceAfter,gait};
     placeOnMap(actor,roomFloor.project(tiles[0]),null);
     return delay*1000+route.duration;
@@ -314,8 +318,8 @@
         prince.rising=true;
       }
       const routes=leaving
-        ? [[guard,[[98,49],[106,44]],0],[prince,[[92,53],[98,49],[105,46]],.15]]
-        : [[guard,[[65,71],[85,59],[98,49]],0],[prince,[[35,74],[46,70],[70,66],[92,53]],.58]];
+        ? [[guard,[[90.5,57.2],[96.2,48.4],[105,43]],0],[prince,[[84,61],[90.5,57.2],[96.2,48.4],[105,43]],.15]]
+        : [[guard,[[65,71],[81,62],[90.5,57.2]],0],[prince,[[35,74],[46,70],[70,66],[84,61]],.58]];
       for (const [actor,marks,delay] of routes) {
         const [x,y]=marks.at(-1);
         if (!reduced.matches && motion?.size(actor.sprite)) {
