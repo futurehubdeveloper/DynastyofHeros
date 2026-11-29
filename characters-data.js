@@ -161,6 +161,21 @@ window.DOH_CAST = [
     "bio": "Large and stocky, Nga Than combines kindness with remarkable physical strength."
   },
   {
+    "id": "young-nga-nyo",
+    "name": "Young Nga Nyo",
+    "title": "The Young Forest Scout",
+    "group": "allies",
+    "role": "Archer in the monastery years",
+    "identity": "An orphan who lives near the monastery",
+    "personality": "Quiet, patient, independent",
+    "traits": [
+      "Archery",
+      "Tracking",
+      "Stealth"
+    ],
+    "bio": "A year younger than Kan, Nyo knows the forest paths by the tracks that cross them. He carries a simple bow and often spots a visitor before the visitor sees him."
+  },
+  {
     "id": "nga-nyo",
     "name": "Nga Nyo",
     "title": "Quiet Hunter",
