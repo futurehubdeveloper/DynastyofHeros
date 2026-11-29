@@ -48,6 +48,7 @@
   // Dedicated closeups and full-body detail artwork have independent versions.
   // Replacing a portrait must not change the approved full-body image URL.
   const fullBodyVersions = {
+    'prince-saw': 'prince-saw-indigo',
     'army-general': '20261125-individual-art',
     'army-soldiers': '20261125-individual-art',
     'royal-commander': '20261125-individual-art',
