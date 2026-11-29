@@ -34,6 +34,8 @@ assert.match(locale.text(passages[0]),/မောင်ကျန်လေး/);
 assert.match(locale.text(passages[1]),/မောင်ကန်/);
 assert.match(locale.text('⌛ Turn {0} \/ 20',3),/၃ \/ ၂၀/);
 assert(!/Kyansittha/i.test(opening+game));
+assert(passages.slice(0,2).every(line=>line.includes('Little Mg Kyan')));
+assert(game.includes(passages[0]));
 assert(menu.includes('play-demo.html?lang=en') && menu.includes('play-demo.html?lang=my'));
 for(const language of ['', '?lang=en', '?lang=invalid']) {
   const en = vm.createContext({URLSearchParams,location:{search:language}});

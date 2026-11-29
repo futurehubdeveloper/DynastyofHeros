@@ -47,8 +47,11 @@ def make_character(name):
         image = Image.new("RGBA", (width, height))
         for key in names:
             if key in rig["parts"]:
-                x, y, w, h, ox, oy = rig["parts"][key]
-                image.alpha_composite(PAINT.crop((x,y,x+w,y+h)), (ox,oy))
+                x, y, w, h, ox, oy, *mirror = rig["parts"][key]
+                piece=PAINT.crop((x,y,x+w,y+h))
+                if mirror and mirror[0]:
+                    piece=piece.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                image.alpha_composite(piece,(ox,oy))
         return image
 
     def sample(image):
@@ -157,13 +160,17 @@ def make_character(name):
     # paint. Keep each hand on its own arm so it can pass the hip freely.
     arms=[side for side in ("far","near") if side+"Upper" in rig["parts"]]
     trunk=paint("body")
-    long_robe = "nearShin" not in rig["parts"]
-    sandals = {}
-    if long_robe:
+    continuous_wrap = "nearShin" not in rig["parts"] or name in ("escort","saw-speaking")
+    lower_legs = {}
+    if continuous_wrap:
         # Trace the visible cloth-to-ankle boundary in the costume sheet.
         # Some atlas rectangles include the other sandal or a strip of hem.
         # Return those texels to their actual surface before the feet separate.
         cutlines = {
+            "saw-speaking": {"near":[(3,412),(38,416),(57,422),(72,424),(84,420),(102,411)],
+                             "far":[(112,407),(129,417),(146,423),(161,424),(177,416),(228,411)]},
+            "escort": {"near":[(10,380),(53,380),(69,378),(84,377),(100,382),(109,387),(119,391)],
+                       "far":[(126,387),(145,393),(162,396),(179,394),(194,388),(236,386)]},
             "pone-nar": {"near":[(43,493),(63,499),(83,496),(91,493),(89,503),(94,510),(102,516),(108,521),(114,532)],
                          "far":[(98,483),(112,487),(128,491),(143,493),(148,485),(184,480)]},
             "maya": {"near":[(18,421),(35,427),(49,432),(65,437),(82,438),(95,444),(105,449)],
@@ -171,7 +178,7 @@ def make_character(name):
             "mother": {"near":[(57,439),(71,442),(86,446),(105,450),(124,451)],
                        "far":[(169,450),(185,447),(201,444),(213,439),(224,440),(237,445)]}
         }
-        base = np.array(paint("farFoot","nearFoot","body"))
+        base = np.array(paint("farThigh","farShin","farFoot","nearThigh","nearShin","nearFoot","body"))
         assigned = np.zeros((height,width),dtype=bool)
         for side in ("near","far"):
             edge = cutlines[name][side]
@@ -181,7 +188,7 @@ def make_character(name):
             mask = (np.asarray(region)>0) & ~assigned
             pixels = base.copy()
             pixels[~mask,3] = 0
-            sandals[side] = Image.fromarray(pixels)
+            lower_legs[side] = Image.fromarray(pixels)
             assigned |= mask
         base[assigned,3] = 0
         trunk = Image.fromarray(base)
@@ -236,12 +243,16 @@ def make_character(name):
             if key in ("head","held"):
                 add(key,mass)
             elif key=="body":
-                if long_robe and y>pelvis[1]-height*.025:
+                if continuous_wrap and y>pelvis[1]-height*.025:
                     leg_mix=smooth((y-pelvis[1]+height*.025)/(height*.16))
                     # Follow folds broadly across the wrap; give its split hem
                     # the same ankle motion as the sandal directly underneath.
                     left=joint["nearFoot"][0];right=joint["farFoot"][0]
                     across=smooth(((x-left)/(right-left)-.22)/.56)
+                    if name in ("escort","saw-speaking"):
+                        # Between the two openings the red paso is a single
+                        # piece of fabric; its central fold follows both thighs.
+                        across=smooth((x-107)/39)
                     add("pelvis",mass*(1-leg_mix))
                     leg("near",mass*leg_mix*(1-across))
                     leg("far",mass*leg_mix*across)
@@ -251,10 +262,9 @@ def make_character(name):
         norm=sum(v for _,v in best)
         return {k:v/norm for k,v in best} if norm else {"pelvis":1.}
 
-    # Feet under long wraps contain only their original sandal and ankle.
-    # Their entire shell sits behind the opaque robe, including on the near side.
+    # The exposed feet and calves sit behind the continuous fabric at its hem.
     for side in ("far","near"):
-        limb = sandals[side] if long_robe else paint(side+"Thigh",side+"Shin",side+"Foot")
+        limb = lower_legs[side] if continuous_wrap else paint(side+"Thigh",side+"Shin",side+"Foot")
         z=(-.135 if side=="far" else -.08)*height
         outline("leg",side+"Foot",z,.21,limb,lambda x,y:leg_skin(side,y))
     outline("character","pelvis",0,.30,main,standing_skin)

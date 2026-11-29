@@ -3,7 +3,7 @@ const PalaceMotion = (() => {
   const folder = 'assets/game/palace-motion/';
   let cast, atlas;
   const ready = Promise.all([
-    fetch(folder + 'cast.json?v=palace-cast-2').then(response => {
+    fetch(folder + 'cast.json?v=relaxed-arm').then(response => {
       if (!response.ok) throw new Error('Palace cast unavailable');
       return response.json();
     }),
@@ -135,8 +135,9 @@ const PalaceMotion = (() => {
     ctx.scale(height/h,height/h);ctx.translate(-w/2,-h);
     for (const [name,part] of Object.entries(rig.parts)) {
       const [a,b,x,y]=bones[name] || identity;
-      const [sx,sy,width,pixels,ox,oy]=part;
+      const [sx,sy,width,pixels,ox,oy,mirror]=part;
       ctx.save();ctx.transform(a,b,-b,a,x,y);
+      if(mirror){ctx.translate(2*ox+width,0);ctx.scale(-1,1);}
       ctx.drawImage(atlas,sx,sy,width,pixels,ox,oy,width,pixels);ctx.restore();
     }
     ctx.restore();

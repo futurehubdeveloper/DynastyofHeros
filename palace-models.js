@@ -4,7 +4,7 @@ const PalaceModels = (() => {
   const loaded = new Map();
   const ids = ['palace-guard','patrol','escort','saw-speaking','mother','maya','kan','pone-nar','saw-reading','saw-throne'];
   async function load(id) {
-    const response = await fetch('assets/game/palace-models/'+id+'.glb?v=natural-stance');
+    const response = await fetch('assets/game/palace-models/'+id+'.glb?v='+(['saw-speaking','escort'].includes(id) ? 'quiet-steps' : 'natural-stance'));
     if (!response.ok) throw new Error('Could not load '+id);
     const file = await response.arrayBuffer(), header = new DataView(file);
     const jsonBytes = header.getUint32(12,true);

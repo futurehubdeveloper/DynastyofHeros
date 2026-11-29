@@ -12,8 +12,8 @@
     {
       room: 'prologue', title: 'Prologue', cast: [],
       lines: [
-        { text: 'On the night little Mg Kyan was born, the earth shook. By morning, Prince Min Saw would send soldiers looking for a child he had never seen.' },
-        { text: 'Mg Kan was three years old. He could not know that the little hand around his finger belonged to a future king. To him, little Mg Kyan would grow up to be his little brother.' }
+        { text: 'On the night Little Mg Kyan was born, the earth shook. By morning, Prince Min Saw would send soldiers looking for a child he had never seen.' },
+        { text: 'Mg Kan was three years old. He could not know that the little hand around his finger belonged to a future king. To him, Little Mg Kyan would grow up to be his little brother.' }
       ]
     },
     {
@@ -67,7 +67,7 @@
     }
   ];
 
-  const spriteUrl = key => ASSETS[key] || art + key + '.webp' + (key === 'saw-throne' ? '?v=audience-seat' : '');
+  const spriteUrl = key => ASSETS[key] || art + key + '.webp' + (key === 'saw-throne' ? '?v=audience-seat' : key === 'saw-speaking' ? '?v=relaxed-arm' : '');
   // Floor cells project onto the palace artwork. Each room owns its cast and
   // scripted routes. The courtyard uses the same route sampler with player-selected tiles.
   const roomFloor = {
@@ -85,6 +85,7 @@
   let paused = false, finished = false;
   const narration = typeof PalaceNarration !== 'undefined' && typeof Audio !== 'undefined'
     ? PalaceNarration(el('storyPassage'),el('storyVoice'),{fallback:schedule,ended:()=>advance(true)}) : null;
+  const sounds=typeof PalaceRoomSound==='undefined' ? null : PalaceRoomSound(stage);
   const motion = typeof PalaceMotion !== 'undefined' ? PalaceMotion : null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animationFrame = 0, previousFrame = null, sceneTime = 0, beatTime = 0, manualMotion = false;
@@ -174,12 +175,15 @@
       const floor=roomFloor.project(pose);
       placeOnMap(actor,floor,elapsed<0?null:pose.facing);
       cycles=pose.motion.cycles; amount=pose.motion.amount;
+      const contact=Math.floor(cycles*2);
+      if (contact>actor.journey.contact && amount>.12 && !paused && !document.hidden) sounds?.step();
+      actor.journey.contact=contact;
       if (elapsed<route.duration) action=actor.journey.gait;
       else {
         actor.journey=null;
         actor.rising=false;
         actor.node.style.setProperty('--face',String(faceAfter ?? pose.facing));
-        if (line.who===actor.id) { talk.hidden=false; positionTalk(); speakDialogue(line); }
+        if (line.who===actor.id) { talk.hidden=false; positionTalk(); }
       }
     }
     if (actor.id==='guard' && !amount && actor.lastAction===action && action!=='speak') return;
@@ -193,7 +197,9 @@
   }
   function updateQuake(line) {
     const shaking=line.cue==='quake' && sceneTime-beatTime<2.6 && !reduced.matches && !paused && !document.hidden;
-    el('storyWorld').classList.toggle('quake',shaking);
+    const world=el('storyWorld');
+    if (shaking && !world.classList.contains('quake')) sounds?.quake();
+    world.classList.toggle('quake',shaking);
   }
   function paintCast() {
     if (finished) return;
@@ -232,7 +238,7 @@
       return {x:floor.x*16,y:floor.y*9,height:actor.h*9*depthAt(actor,floor.y)};
     };
     const route=makePalaceRoute(tiles[0],tiles.slice(1),place,gait==='run' ? 530 : 660,motion.stride(actor.sprite,gait));
-    actor.journey={route,start:sceneTime+delay,faceAfter,gait};
+    actor.journey={route,contact:0,start:sceneTime+delay,faceAfter,gait};
     placeOnMap(actor,roomFloor.project(tiles[0]),null);
     return delay*1000+route.duration;
   }
@@ -283,13 +289,8 @@
     if (timer !== null) remaining = Math.max(0, due - performance.now());
     cancelTimer();
   }
-  function speakDialogue(line) {
-    if (!palaceLocale?.recording(line.text)) return;
-    cancelTimer();
-    const target = el(line.who ? 'storySpeech' : 'storyNarration');
-    narration?.start(null,line.text,paused || document.hidden,target);
-  }
   function showLine() {
+    sounds?.stop();
     narration?.stop();
     const scene = scenes[sceneIndex], line = scene.lines[lineIndex];
     const prologue = scene.room === 'prologue';
@@ -380,13 +381,13 @@
     if (line.cue==='follow' || line.cue==='outside') remaining=Math.max(450,travelTime+250);
     else if (who?.journey) remaining+=travelTime;
     if(prologue) narration?.start(lineIndex,line.text,paused || document.hidden);
-    else if (!who?.journey) speakDialogue(line);
     refreshAnimation();
     schedule();
   }
   function enterMission() {
     if (finished) return;
     finished = true;
+    sounds?.close();
     narration?.stop();
     if (animationFrame) cancelAnimationFrame(animationFrame);
     cancelTimer();
@@ -406,7 +407,7 @@
       remaining=180; schedule(); return;
     }
     if (paused && speaker?.journey) {
-      land(speaker); talk.hidden=false; positionTalk(); speakDialogue(scenes[sceneIndex].lines[lineIndex]); refreshAnimation(); return;
+      land(speaker); talk.hidden=false; positionTalk(); refreshAnimation(); return;
     }
     manualMotion=paused;
     if (++lineIndex >= scenes[sceneIndex].lines.length) {
@@ -418,7 +419,7 @@
   }
   function visibility() {
     narration?.hold(document.hidden || paused);
-    if (document.hidden) holdTimer();
+    if (document.hidden) { holdTimer(); sounds?.stop(); }
     else schedule();
     refreshAnimation();
   }
@@ -437,6 +438,7 @@
     pause.textContent = palaceText(paused ? 'Resume' : 'Pause');
     stage.classList.toggle('story-paused', paused);
     if (paused) {
+      sounds?.stop();
       holdTimer();
       el('storyWorld').classList.remove('quake');
     } else schedule();

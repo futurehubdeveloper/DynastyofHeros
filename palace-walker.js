@@ -37,7 +37,7 @@ const PalaceWalker = (() => {
       const leg=/^(near|far)(Thigh|Shin|Foot)$/.exec(name);
       const side=leg && rig.parts[leg[1]+'Shin'] ? leg[1] : null;
       if(side && leg[2]!=='Thigh') continue;
-      let [sx,sy,w,h,ox,oy]=part;
+      let [sx,sy,w,h,ox,oy,mirror]=part;
       let tile;
       if(side){
         const merged=legMesh(side,rig.parts,atlas);
@@ -46,7 +46,10 @@ const PalaceWalker = (() => {
       }else{
         tile=document.createElement('canvas');
         tile.width=w; tile.height=h;
-        tile.getContext('2d',{willReadFrequently:true}).drawImage(atlas,sx,sy,w,h,0,0,w,h);
+        const paint=tile.getContext('2d',{willReadFrequently:true});
+        if(mirror){paint.translate(w,0);paint.scale(-1,1);}
+        paint.drawImage(atlas,sx,sy,w,h,0,0,w,h);
+        if(mirror){sx=0;sy=0;}
       }
       const texture=tile.getContext('2d').getImageData(0,0,w,h);
       const pixels=new Uint32Array(texture.data.buffer);
@@ -86,7 +89,7 @@ const PalaceWalker = (() => {
       for(let i=1;previous>=0 && i<sides-1;i++) indices.push(previous,previous+i,previous+i+1);
       segments.push({name,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),
         projected:new Float32Array(vertices.length),pixels,w,h,sx,sy,side,weights,
-        texture:side ? tile : null});
+        texture:side || mirror ? tile : null});
     }
     const joints={};
     for(const [name,xy] of Object.entries(rig.joints)) joints[name]=[...xy,depth[name]??32];
@@ -149,8 +152,7 @@ const PalaceWalker = (() => {
       result[foot]=joint(result[shin],j[foot],rate*ankle-crouch*.72);
       const arm=side+'Upper',forearm=side+'Lower';
       if(!j[arm]) continue;
-      const carry=id==='saw-speaking' && !near ? rate*.88 : 0;
-      const shoulder=near && j.weapon ? rate*(.1+.3*swing) : carry+rate*(.78*sign*swing-.1);
+      const shoulder=near && j.weapon ? rate*(.1+.3*swing) : rate*(.78*sign*swing-.1);
       const elbow=near && j.weapon ? -rate*.78 : -rate*((running ? .9 : .37)-.26*sign*swing);
       result[arm]=joint(body,j[arm],shoulder,0,rate*.13*sign);
       result[forearm]=joint(result[arm],j[forearm],elbow);
@@ -383,8 +385,6 @@ const PalaceWalker = (() => {
       const grip=near && j.weapon, counter=step*(near?1:-1);
       let shoulder=amount*(grip ? .07*counter : (run?.36:.21)*counter);
       let elbow=-amount*(grip ? .10 : (run?.30:.10)*(1-.32*counter));
-      const extendedPalm=!near && j.farHand[1]<j.farLower[1] && !grip;
-      if(extendedPalm){shoulder+=amount*.96;elbow+=amount*.36;}
       if(talking && near && !grip) { shoulder-=.10; elbow-=.17; }
       if(near && arms) {
         const p=pose.throwProgress||0;

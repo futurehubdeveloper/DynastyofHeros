@@ -80,8 +80,6 @@ html:lang(my) #storyPassage {font-size:clamp(12px,1.42cqw,27px);line-height:1.8}
 html:lang(my) :is(#storySpeech,#storyName,#storyNarration,#endingLine,#endingSpeaker) {line-height:1.75}
 html:lang(my) #storyTalk {max-width:46%}
 html:lang(my) #frame .menu {width:max-content}
-#endingVoice {justify-self:start}
-#endingVoice[hidden] {display:none}
 @container (max-width:760px) {
   html:lang(my) #storyTalk {max-width:60%}
   html:lang(my) #storyPage {left:10%;width:80%}

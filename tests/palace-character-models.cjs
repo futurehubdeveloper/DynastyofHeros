@@ -68,6 +68,11 @@ for(const id of required) {
   const poses=[];
   for(let i=0;i<32;i++){
     draw({action:'walk',cycles:i/32,amount:1});
+    if(id==='saw-speaking') {
+      const hand=markers.indexOf('farHand')*5;
+      assert(mesh.projected[hand+1]>mesh.projected[1]-(height-j.body[1]+20)*scale,
+        'The walking prince should carry his relaxed hand down by the sash');
+    }
     const x=markers.map((_,n)=>mesh.projected[n*5]);
     assert(x.every(Number.isFinite));
     poses.push(x);
