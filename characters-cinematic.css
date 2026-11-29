@@ -101,7 +101,7 @@ background-size:340px 280px,510px 390px}
  opacity:.76;transition:opacity .2s,transform .2s,border-color .2s;scroll-snap-align:start}
 .cs-item:hover{opacity:1;transform:translateY(-3px)}
 .cs-item[aria-pressed="true"]{opacity:1;border-bottom-color:#e7bf7c}
-.cs-item__image{height:73px;overflow:hidden;display:block;position:relative;background:rgba(33,25,24,.6)}
+.cs-item__image{height:73px;overflow:hidden;display:block;position:relative;background:#211918 var(--cs-world-image) center / cover no-repeat}
 .cs-item__image img{display:block;height:100%;width:100%;object-fit:cover;object-position:center 25%;filter:saturate(.70) brightness(.77);transition:filter .2s}
 .cs-item[aria-pressed="true"] img,.cs-item:hover img{filter:saturate(.93) brightness(.94)}
 .cs-item__name{font:600 10px Inter,sans-serif;letter-spacing:.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
