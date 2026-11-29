@@ -87,6 +87,8 @@
   const pause = el('storyPause');
   let sceneIndex = 0, lineIndex = 0, timer = null, due = 0, remaining = 0;
   let paused = false, finished = false;
+  const narration = typeof PalaceNarration !== 'undefined' && typeof Audio !== 'undefined'
+    ? PalaceNarration(el('storyPassage'),el('storyVoice'),{fallback:schedule,ended:()=>advance(true)}) : null;
   const motion = typeof PalaceMotion !== 'undefined' ? PalaceMotion : null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animationFrame = 0, previousFrame = null, sceneTime = 0, beatTime = 0, manualMotion = false;
@@ -168,7 +170,7 @@
       const floor=roomFloor.project(pose);
       placeOnMap(actor,floor,elapsed<0?null:pose.facing);
       cycles=pose.motion.cycles; amount=pose.motion.amount;
-      if (elapsed<route.duration) action=actor.id==='guard' || actor.id==='escort' ? 'run' : 'walk';
+      if (elapsed<route.duration) action=actor.journey.gait;
       else {
         actor.journey=null;
         actor.rising=false;
@@ -220,13 +222,13 @@
     if (facing) actor.node.style.setProperty('--face',String(facing));
   }
   const depthAt = (actor,y) => Math.max(.68,1+(y-actor.baseY)*.009);
-  function stageRoute(actor,tiles,delay=0,faceAfter) {
+  function stageRoute(actor,tiles,delay=0,faceAfter,gait='walk') {
     const place=tile=>{
       const floor=roomFloor.project(tile);
       return {x:floor.x*16,y:floor.y*9,height:actor.h*9*depthAt(actor,floor.y)};
     };
-    const route=makePalaceRoute(tiles[0],tiles.slice(1),place,actor.id==='guard' ? 580 : 500);
-    actor.journey={route,start:sceneTime+delay,faceAfter};
+    const route=makePalaceRoute(tiles[0],tiles.slice(1),place,gait==='run' ? 530 : 660);
+    actor.journey={route,start:sceneTime+delay,faceAfter,gait};
     placeOnMap(actor,roomFloor.project(tiles[0]),null);
     return delay*1000+route.duration;
   }
@@ -269,15 +271,16 @@
   }
   function schedule() {
     cancelTimer();
-    if (paused || finished || document.hidden) return;
+    if (paused || finished || document.hidden || narration?.active) return;
     due = performance.now() + remaining;
-    timer = setTimeout(() => advance(true), remaining);
+    timer = setTimeout(() => { timer=null; if (!narration?.active) advance(true); }, remaining);
   }
   function holdTimer() {
     if (timer !== null) remaining = Math.max(0, due - performance.now());
     cancelTimer();
   }
   function showLine() {
+    narration?.stop();
     const scene = scenes[sceneIndex], line = scene.lines[lineIndex];
     const prologue = scene.room === 'prologue';
     const who = actors.get(line.who);
@@ -293,7 +296,7 @@
         actor.node.hidden=false;
         if ((!paused || manualMotion) && !reduced.matches && motion?.size(actor.sprite)) {
           const tiles=actor.entrance ? actor.entrance.map(([x,y])=>roomFloor.at(x,y)) : actor.entry.map(([x,y])=>({x:actor.mark.x+x,y:actor.mark.y+y}));
-          const duration=stageRoute(actor,tiles,0,actor.left?-1:1);
+          const duration=stageRoute(actor,tiles,0,actor.left?-1:1,actor.entrance ? 'run' : 'walk');
           travelTime=Math.max(travelTime,duration);
         }
       }
@@ -366,12 +369,14 @@
       : Math.max(who ? 3600 : 4800, 1600 + words * 365);
     if (line.cue==='follow' || line.cue==='outside') remaining=Math.max(450,travelTime+250);
     else if (who?.journey) remaining+=travelTime;
+    if(prologue) narration?.start(lineIndex,line.text,paused || document.hidden);
     refreshAnimation();
     schedule();
   }
   function enterMission() {
     if (finished) return;
     finished = true;
+    narration?.stop();
     if (animationFrame) cancelAnimationFrame(animationFrame);
     cancelTimer();
     layout.disconnect();
@@ -401,6 +406,7 @@
     showLine();
   }
   function visibility() {
+    narration?.hold(document.hidden || paused);
     if (document.hidden) holdTimer();
     else schedule();
     refreshAnimation();
@@ -415,6 +421,7 @@
 
   pause.addEventListener('click', () => {
     paused = !paused;
+    narration?.hold(paused || document.hidden);
     manualMotion=false;
     pause.textContent = paused ? 'Resume' : 'Pause';
     stage.classList.toggle('story-paused', paused);

@@ -158,7 +158,7 @@
  <div id="storyTalk" aria-live="polite" hidden><img id="storyFace" alt=""><div><strong id="storyName"></strong><p id="storySpeech"></p></div></div>
  <p id="storyNarration" aria-live="polite" hidden></p>
  <button id="storySkip" type="button">Skip to mission</button>
- <nav class="story-controls" aria-label="Story playback"><button id="storySkipPage" type="button">Skip prologue</button><button id="storyPause" type="button">Pause</button><button id="storyNext" type="button">Next</button></nav>
+ <nav class="story-controls" aria-label="Story playback"><button id="storyVoice" type="button" hidden>Play narration</button><button id="storySkipPage" type="button">Skip prologue</button><button id="storyPause" type="button">Pause</button><button id="storyNext" type="button">Next</button></nav>
 </section><section id="intro" class="overlay"><div class="stone"><div class="eyebrow">✦ Dynasty of Heroes — Tactics ✦</div><h1>THE FIRST ESCAPE</h1><h2>Chapter I · Night at the Palace</h2><div class="eyebrow">ကျောက်စာတိုင် · Bagan</div><p>By royal decree, soldiers search the palace for newborn princes. Princess Pyin Sa can barely walk. A May Mya holds baby King Kyan, while little Mg Kan follows the loyal guards through the shadows.</p><div class="rules"><div><strong>◆ VICTORY</strong><br>Guide Princess Pyin Sa, A May Mya carrying King Kyan, and Mg Kan to the carriage exit in 20 turns.</div><div><strong>◆ DEFEAT</strong><br>Any protected character is captured, or the turn limit expires. Loyal guards may sacrifice themselves to save the family.</div><div><strong>◆ STEALTH</strong><br>Royal searchers threaten tiles within two steps. Use Hide to stay out of sight for a turn, or throw a stone to draw patrols away.</div><div><strong>◆ CONTROLS</strong><br>Select a party member, choose Move, then tap a blue tile. Mg Kan and each escort can move once and throw one stone per turn, in either order. Choose Throw Stone, then a gold marker. End Turn moves the guards.</div></div><button onclick="begin()">Begin mission</button></div></section><section id="endingTalk" hidden aria-label="Mission dialogue">
  <img id="endingPortrait" alt="">
  <div id="endingBubble">
@@ -549,7 +549,7 @@ function drawDepartingFamily(){
   ctx.scale(scale,scale);
   ctx.globalAlpha=Math.min(1,(1-t)/.12);
   ctx.translate(-feet.x,-feet.y);
-  drawActor({...actor,...start,facing:1,motion:{cycles,amount:Math.min(1,t*16)}},false,true);
+  drawActor({...actor,...start,facing:1,motion:{cycles,amount:Math.min(1,t*16),action:'run'}},false,true);
   ctx.restore();
  });
 }
@@ -640,7 +640,8 @@ function drawActor(unit,enemy=false,scene=false){
    drawStone(x,y);
   }
  }}:pose.motion;
- const jointed=modelMotion&&!captured&&typeof PalaceMotion!=='undefined'&&PalaceMotion.draw(ctx,kind,height,modelMotion);
+ const jointed=!captured && typeof PalaceMotion!=='undefined' && (modelMotion || PalaceMotion.hasModel?.(kind))
+  && PalaceMotion.draw(ctx,kind,height,modelMotion || {});
  if(!jointed){
   if(image?.complete&&image.naturalWidth){
    const width=height*image.naturalWidth/image.naturalHeight;
@@ -817,4 +818,4 @@ window.addEventListener('keydown',event=>{
   else restart();
  }
 });
-</script><script src="palace-walker.js?v=guard-stride"></script><script src="palace-motion.js?v=palace-footsteps"></script><script src="palace-opening.js?v=palace-footsteps" onerror="byId('palaceStory').hidden=true;byId('frame').classList.remove('story-active')"></script><site-footer></site-footer><script src="site-footer.js" defer></script></body></html>
+</script><script src="palace-models.js?v=palace-cast-1"></script><script src="palace-walker.js?v=solid-cast"></script><script src="palace-motion.js?v=solid-cast"></script><script src="palace-narration.js?v=1"></script><script src="palace-opening.js?v=narrated-cast" onerror="byId('palaceStory').hidden=true;byId('frame').classList.remove('story-active')"></script><site-footer></site-footer><script src="site-footer.js" defer></script></body></html>

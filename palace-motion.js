@@ -1,4 +1,4 @@
-/* Jointed cutout models shared by the Palace Escape stage and courtyard. */
+/* Character animation shared by the palace rooms and the playable courtyard. */
 const PalaceMotion = (() => {
   const folder = 'assets/game/palace-motion/';
   let cast, atlas;
@@ -12,7 +12,8 @@ const PalaceMotion = (() => {
       texture.src = folder + 'cast.webp?v=palace-cast-2';
       await texture.decode();
       return texture;
-    })()
+    })(),
+    typeof PalaceModels === 'undefined' ? null : PalaceModels.ready
   ]).then(([models, texture]) => { cast = models; atlas = texture; return true; }, () => false);
 
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -54,6 +55,21 @@ const PalaceMotion = (() => {
   function draw(ctx, id, height, motion = {}) {
     const rig = cast?.[id];
     if (!rig || !height) return false;
+    const solid = typeof PalaceModels !== 'undefined' && PalaceModels.get(id);
+    if (solid && typeof PalaceWalker !== 'undefined') {
+      const resting=!motion.amount && !motion.rise && motion.throwProgress===undefined &&
+        (!motion.action || motion.action==='listen' || motion.action==='walk' || motion.action==='run');
+      const walker=walkerFor(id,rig,solid,resting);
+      const scale=height/solid.height;
+      let grip;
+      if(!resting || !walker.atRest) {
+        walker.paint({...motion,onGrip:motion.onGrip && ((x,y)=>{ grip=[x*scale,y*scale]; })});
+        walker.atRest=resting;
+      }
+      ctx.drawImage(walker.surface,-solid.width*scale,-height*1.2,solid.width*2*scale,height*1.4);
+      if(grip) motion.onGrip(...grip);
+      return true;
+    }
     if ((motion.amount > 0 || motion.rise > 0 || id === 'palace-guard') && typeof PalaceWalker !== 'undefined') {
       const walker = walkerFor(id,rig);
       walker.paint({cycles:0,amount:0,seconds:0,...motion});
@@ -131,14 +147,16 @@ const PalaceMotion = (() => {
     return true;
   }
   const walkers = new Map();
-  function walkerFor(id,rig) {
-    if (!walkers.has(id)) {
+  function walkerFor(id,rig,solid,resting=false) {
+    const key=resting ? id+'-idle' : id;
+    if (!walkers.has(key)) {
       const surface=document.createElement('canvas');
       surface.height=492;
       surface.width=Math.round(surface.height*2*rig.size[0]/(1.4*rig.size[1]));
-      walkers.set(id,{surface,paint:PalaceWalker.bind(surface,id,rig,atlas)});
+      walkers.set(key,{surface,paint:solid ? PalaceWalker.bindModel(surface,solid) : PalaceWalker.bind(surface,id,rig,atlas)});
     }
-    return walkers.get(id);
+    return walkers.get(key);
   }
-  return {ready, draw, size:id=>cast?.[id]?.size};
+  return {ready, draw, size:id=>cast?.[id]?.size,
+    hasModel:id=>typeof PalaceModels!=='undefined' && !!PalaceModels.get(id)};
 })();

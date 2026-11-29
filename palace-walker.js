@@ -313,5 +313,110 @@ const PalaceWalker = (() => {
       ctx.putImageData(frame,0,0);
     };
   }
-  return {bind};
+  // Feet trace a support phase at map speed, then clear the ground on return.
+  // Solve each leg to its ankle target so the two strides have equal reach.
+  function modelPose(model, pose) {
+    const j=model.joints, h=model.height, amount=pose.amount||0, phase=(pose.cycles||0)%1;
+    const run=pose.action==='run', t=pose.seconds||0, rise=pose.rise||0;
+    const step=Math.cos(2*Math.PI*phase), arms=pose.action==='throw' || pose.throwProgress!==undefined;
+    const chest=amount*(run?.092:.042), talking=['speak','guide','command','plead'].includes(pose.action);
+    const hip=identity.slice();
+    hip[7]=h*(amount*(.034+.009*Math.cos(4*Math.PI*phase)) + rise*.07);
+    const body=joint(hip,j.body,chest+(pose.action==='bow'?.065*Math.sin(Math.min(1,t)*Math.PI/2):0));
+    const b={pelvis:hip,body,head:joint(body,j.head,-chest*.7+(talking?.018*Math.sin(3*t):0))};
+    if(j.held) b.held=joint(body,j.held,.012*amount*Math.cos(4*Math.PI*phase));
+    if(!j.nearThigh) {
+      const read=pose.action==='read', react=pose.action==='react' || pose.action==='call';
+      const settle=pose.acting===false ? 0 : 1-Math.exp(-3*t);
+      b.head=joint(body,j.head,settle*(read ? .028*Math.sin(t*1.6) : react ? -.095 : talking ? .023*Math.sin(t*3):0));
+      if(j.held)b.held=joint(body,j.held,settle*(read ? .02*Math.sin(t*1.6+.5) : react ? .065 : 0));
+      if(j.nearUpper) {
+        b.nearUpper=joint(body,j.nearUpper,talking ? -.035*settle : 0);
+        b.nearLower=joint(b.nearUpper,j.nearLower,talking ? -.07*settle : 0);
+      }
+      return b;
+    }
+    for(const side of ['near','far']) {
+      const near=side==='near', p=(phase+(near?0:.5))%1, support=run?.49:.59;
+      const s=Math.max(0,(p-support)/(1-support)), lift=Math.sin(Math.PI*s);
+      const ease=s*s*(3-2*s);
+      const travel=p<support ? support/2-p : support*(ease-.5);
+      const thigh=side+'Thigh',shin=side+'Shin',foot=side+'Foot';
+      const [hx,hy]=j[thigh], [kx,ky]=j[shin], [ax,ay]=j[foot];
+      const l1=Math.hypot(kx-hx,ky-hy),l2=Math.hypot(ax-kx,ay-ky);
+      // Shorter steps under a long skirt or a swaddled baby.
+      const stride=Math.min(.63,(l1+l2)/h*1.62);
+      const dx=ax-hx+h*(travel*stride*amount+rise*.038);
+      const dy=ay-hy-hip[7]-h*(run?.092:.061)*lift*amount;
+      const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2-.01,Math.hypot(dx,dy)));
+      const flex=Math.acos(Math.max(-1,Math.min(1,(l1*l1+distance*distance-l2*l2)/(2*l1*distance))));
+      const upper=Math.atan2(dy,dx)-flex;
+      const lower=Math.atan2(dy-l1*Math.sin(upper),dx-l1*Math.cos(upper));
+      const angle1=upper-Math.atan2(ky-hy,kx-hx), angle2=lower-Math.atan2(ay-ky,ax-kx);
+      const activation=Math.min(1,(amount+rise)*6);
+      b[thigh]=joint(hip,j[thigh],angle1*activation);
+      b[shin]=joint(b[thigh],j[shin],(angle2-angle1)*activation);
+      const pitch=p<support ? .20*Math.max(0,(p/support-.7)/.3) : .42*lift;
+      b[foot]=joint(b[shin],j[foot],amount*pitch-angle2*activation);
+      const arm=side+'Upper',lowerArm=side+'Lower';
+      if(!j[arm]) continue;
+      const grip=near && j.weapon, counter=step*(near?1:-1);
+      let shoulder=amount*(grip ? .09*counter : (near ? .45 : .25)*counter);
+      let elbow=-amount*(grip ? .20 : (run?.54:.28)*(1-.38*counter));
+      if(talking && near && !grip) { shoulder-=.10; elbow-=.17; }
+      if(near && arms) {
+        const p=pose.throwProgress||0;
+        const wind=p<.32?p/.32:p<.50?1-(p-.32)/.18:0;
+        shoulder+=1.9*wind-1.4*Math.max(0,(p-.5)*2); elbow-=1.55*wind;
+      }
+      b[arm]=joint(body,j[arm],shoulder);
+      b[lowerArm]=joint(b[arm],j[lowerArm],elbow);
+      if(grip) b.weapon=joint(b[lowerArm],j.nearHand,-chest-shoulder-elbow+amount*(-.16+.035*step));
+    }
+    return b;
+  }
+
+  function bindModel(canvas,model) {
+    const {mesh,width,height,bones,weights,names}=model;
+    const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,scale=H/(1.4*height);
+    const ground=H/2+height*scale/2, verts=mesh.vertices, dst=mesh.projected;
+    if(gpu===undefined) gpu=graphics(mesh.texture);
+    const frame=ctx.createImageData(W,H),pixels=new Uint32Array(frame.data.buffer),zbuf=new Float32Array(W*H);
+    return pose=>{
+      const transforms=modelPose(model,pose), matrices=names.map(name=>transforms[name]);
+      let bottom=-Infinity;
+      for(let k=0,v=0,d=0,b=0;v<verts.length;k++,v+=3,d+=5,b+=4) {
+        const x=verts[v],y=verts[v+1],z=verts[v+2];
+        const a=matrices[bones[b]], c=matrices[bones[b+1]], blend=weights[b+1];
+        let px=a[0]*x+a[1]*y+a[2]*z+a[3],py=a[4]*x+a[5]*y+a[6]*z+a[7],pz=a[8]*x+a[9]*y+a[10]*z+a[11];
+        if(blend) {
+          px+=(c[0]*x+c[1]*y+c[2]*z+c[3]-px)*blend;
+          py+=(c[4]*x+c[5]*y+c[6]*z+c[7]-py)*blend;
+          pz+=(c[8]*x+c[9]*y+c[10]*z+c[11]-pz)*blend;
+        }
+        const third=weights[b+2];
+        if(third) {
+          // Three-way hem weights smoothly distribute a fold between both hips.
+          const e=matrices[bones[b+2]];
+          px+=third*((e[0]-a[0])*x+(e[1]-a[1])*y+(e[2]-a[2])*z+e[3]-a[3]);
+          py+=third*((e[4]-a[4])*x+(e[5]-a[5])*y+(e[6]-a[6])*z+e[7]-a[7]);
+          pz+=third*((e[8]-a[8])*x+(e[9]-a[9])*y+(e[10]-a[10])*z+e[11]-a[11]);
+        }
+        if(y>height*.90 && names[bones[b]]!=='weapon') bottom=Math.max(bottom,py);
+        dst[d]=W/2+(px-width/2)*scale; dst[d+1]=py*scale; dst[d+2]=pz;
+      }
+      const floor=ground-bottom*scale;
+      for(let d=1;d<dst.length;d+=5)dst[d]+=floor;
+      if(!gpu?.draw(ctx,W,H,[mesh])) {
+        pixels.fill(0);zbuf.fill(-Infinity);
+        for(let i=0;i<mesh.indices.length;i+=3)triangle(mesh,mesh.indices[i],mesh.indices[i+1],mesh.indices[i+2],pixels,zbuf,W,H);
+        ctx.putImageData(frame,0,0);
+      }
+      if(pose.onGrip && model.joints.nearHand){
+        const m=transforms.nearLower,[x,y,z]=model.joints.nearHand;
+        pose.onGrip(m[0]*x+m[1]*y+m[2]*z+m[3]-width/2,m[4]*x+m[5]*y+m[6]*z+m[7]-bottom);
+      }
+    };
+  }
+  return {bind,bindModel};
 })();
