@@ -70,3 +70,19 @@
  @keyframes palace-ink-odd{from{opacity:.05;transform:translateY(3px)}to{opacity:1;transform:none}}
  @keyframes palace-ink-even{from{opacity:.05;transform:translateY(3px)}to{opacity:1;transform:none}}
 }
+
+html:lang(my) body, html:lang(my) #frame :is(button, p, h1, h2, h3, strong, span, small) {
+  font-family: "Myanmar Text", "Noto Sans Myanmar", Padauk, sans-serif;
+  letter-spacing: normal;
+}
+html:lang(my) #storyPage h1 {line-height:1.6}
+html:lang(my) #storyPassage {font-size:clamp(12px,1.42cqw,27px);line-height:1.8}
+html:lang(my) :is(#storySpeech,#storyName,#storyNarration,#endingLine,#endingSpeaker) {line-height:1.75}
+html:lang(my) #storyTalk {max-width:46%}
+html:lang(my) #frame .menu {width:max-content}
+#endingVoice {justify-self:start}
+#endingVoice[hidden] {display:none}
+@container (max-width:760px) {
+  html:lang(my) #storyTalk {max-width:60%}
+  html:lang(my) #storyPage {left:10%;width:80%}
+}

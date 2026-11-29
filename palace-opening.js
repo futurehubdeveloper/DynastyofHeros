@@ -12,8 +12,8 @@
     {
       room: 'prologue', title: 'Prologue', cast: [],
       lines: [
-        { text: 'On the night Kyansittha was born, the earth shook. By morning, Prince Min Saw would send soldiers looking for a child he had never seen.' },
-        { text: 'Mg Kan was three years old. He could not know that the little hand around his finger belonged to a future king. To him, Kyansittha would grow up to be his little brother.' }
+        { text: 'On the night little Mg Kyan was born, the earth shook. By morning, Prince Min Saw would send soldiers looking for a child he had never seen.' },
+        { text: 'Mg Kan was three years old. He could not know that the little hand around his finger belonged to a future king. To him, little Mg Kyan would grow up to be his little brother.' }
       ]
     },
     {
@@ -102,7 +102,7 @@
     sceneTime = 0;
     stage.dataset.room = scene.room;
     el('storySet').style.backgroundImage = 'url("' + art + scene.room + '.webp")';
-    el('storyLocation').textContent = scene.title;
+    el('storyLocation').textContent = palaceText(scene.title);
     el('storyActors').replaceChildren();
     actors.clear();
     for (const item of scene.cast.concat(scene.props || [])) {
@@ -114,7 +114,7 @@
       node.style.zIndex = String(Math.round(item.y*10));
       node.style.setProperty('--face', item.left ? '-1' : '1');
       const model = document.createElement('img');
-      model.alt = item.label || names[item.id];
+      model.alt = palaceText(item.label || names[item.id]);
       if (item.id) model.addEventListener('load', positionTalk);
       model.src = spriteUrl(item.sprite);
       node.append(model);
@@ -122,7 +122,7 @@
         const bowl = document.createElement('span');
         bowl.className = 'study-bowl';
         bowl.setAttribute('role','img');
-        bowl.setAttribute('aria-label','Bronze water bowl on the reading desk');
+        bowl.setAttribute('aria-label',palaceText('Bronze water bowl on the reading desk'));
         bowl.append(waterSurface('desk-water'));
         node.append(bowl);
       }
@@ -179,7 +179,7 @@
         actor.journey=null;
         actor.rising=false;
         actor.node.style.setProperty('--face',String(faceAfter ?? pose.facing));
-        if (line.who===actor.id) { talk.hidden=false; positionTalk(); }
+        if (line.who===actor.id) { talk.hidden=false; positionTalk(); speakDialogue(line); }
       }
     }
     if (actor.id==='guard' && !amount && actor.lastAction===action && action!=='speak') return;
@@ -283,6 +283,12 @@
     if (timer !== null) remaining = Math.max(0, due - performance.now());
     cancelTimer();
   }
+  function speakDialogue(line) {
+    if (!palaceLocale?.recording(line.text)) return;
+    cancelTimer();
+    const target = el(line.who ? 'storySpeech' : 'storyNarration');
+    narration?.start(null,line.text,paused || document.hidden,target);
+  }
   function showLine() {
     narration?.stop();
     const scene = scenes[sceneIndex], line = scene.lines[lineIndex];
@@ -354,19 +360,19 @@
     el('storyNarration').hidden = prologue || !!who || !line.text;
     talk.hidden = !who || !!who.journey;
     if (prologue) {
-      el('storyPassage').textContent = line.text;
+      el('storyPassage').textContent = palaceText(line.text);
     } else if (who) {
-      el('storyName').textContent = names[who.id];
-      el('storySpeech').textContent = line.text;
+      el('storyName').textContent = palaceText(names[who.id]);
+      el('storySpeech').textContent = palaceText(line.text);
       el('storyFace').src = who.portrait ? spriteUrl(who.portrait) : who.model.src;
       talk.classList.toggle('portrait-right', who.left === true);
       positionTalk();
     } else {
-      el('storyNarration').textContent = line.text;
+      el('storyNarration').textContent = palaceText(line.text);
     }
     el('storySkipPage').hidden = !prologue;
     next.textContent = sceneIndex === scenes.length - 1 && lineIndex === scene.lines.length - 1
-      ? 'Enter courtyard' : 'Next';
+      ? palaceText('Enter courtyard') : palaceText('Next');
     const words = line.text.split(/\s+/).length;
     remaining = prologue
       ? Math.max(4000, 1200 + words * 275)
@@ -374,6 +380,7 @@
     if (line.cue==='follow' || line.cue==='outside') remaining=Math.max(450,travelTime+250);
     else if (who?.journey) remaining+=travelTime;
     if(prologue) narration?.start(lineIndex,line.text,paused || document.hidden);
+    else if (!who?.journey) speakDialogue(line);
     refreshAnimation();
     schedule();
   }
@@ -399,7 +406,7 @@
       remaining=180; schedule(); return;
     }
     if (paused && speaker?.journey) {
-      land(speaker); talk.hidden=false; positionTalk(); refreshAnimation(); return;
+      land(speaker); talk.hidden=false; positionTalk(); speakDialogue(scenes[sceneIndex].lines[lineIndex]); refreshAnimation(); return;
     }
     manualMotion=paused;
     if (++lineIndex >= scenes[sceneIndex].lines.length) {
@@ -427,7 +434,7 @@
     paused = !paused;
     narration?.hold(paused || document.hidden);
     manualMotion=false;
-    pause.textContent = paused ? 'Resume' : 'Pause';
+    pause.textContent = palaceText(paused ? 'Resume' : 'Pause');
     stage.classList.toggle('story-paused', paused);
     if (paused) {
       holdTimer();

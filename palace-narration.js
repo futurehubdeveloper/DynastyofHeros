@@ -2,15 +2,15 @@
 // A group can contain two words where the narrator joins them in speech.
 const PalaceNarration = (() => {
   const passages = [
-    {times:[.046,.383,.720,1.428,1.637,2.183,2.357,2.694,3.427,3.671,4.217,4.565,4.832,5.076,5.285,5.621,6.214,6.666,6.945,7.433,7.618,7.804,8.129],
-     joined:[0,17]},
-    {times:[.058,.395,.662,.848,1.173,1.509,2.197,2.382,2.556,2.835,3.218,3.497,3.810,4.170,4.588,4.762,5.122,5.598,5.761,5.842,6.306,6.889,7.063,7.470,8.213,8.387,8.677,8.898,9.188,9.374,9.699],
-     joined:[10,27]}
+    {times:[0.046,0.337,0.639,0.94,1.231,1.533,1.753,2.229,2.38,2.67,3.45,3.671,4.228,4.565,4.809,5.111,5.32,5.668,6.295,6.724,6.968,7.467,7.653,7.851,8.164],
+     joined:[0,19]},
+    {times:[0.058,0.395,0.662,0.848,1.173,1.474,2.173,2.371,2.545,2.8,3.172,3.404,3.729,4.054,4.46,4.646,4.983,5.471,5.633,5.738,6.179,6.762,6.936,7.388,7.714,8.015,8.375,8.561,8.863,9.084,9.362,9.548,9.861],
+     joined:[10,29]}
   ];
-  return function create(passage,button,{fallback,ended}) {
+  return function create(defaultPassage,button,{fallback,ended}) {
     const player=new Audio();
     let clip=null, enabled=true, held=false, active=false, raf=0, attempt=0, watchdog=0;
-    let spans=[],cue,wholeText='';
+    let passage=defaultPassage, spans=[],cue,wholeText='';
     function clearWork() {
       cancelAnimationFrame(raf); clearTimeout(watchdog); raf=0; watchdog=0;
     }
@@ -24,15 +24,16 @@ const PalaceNarration = (() => {
       ++attempt;clearWork();active=false;
       if(clip) clip.pause();
       passage.textContent=wholeText;
-      button.textContent='Play narration';
+      button.textContent=palaceText('Play narration');
       if(!held) fallback();
     }
     function renderWords() {
+      if (!cue) { spans=[]; passage.textContent=wholeText; return; }
       passage.replaceChildren();
       const words=wholeText.split(/\s+/);
       spans=cue.times.map((_,i)=>{
         const span=document.createElement('span');
-        span.textContent=words.splice(0,cue.joined.includes(i)?2:1).join(' ')+' ';
+        span.textContent=cue.phrases ? cue.phrases[i] : words.splice(0,cue.joined.includes(i)?2:1).join(' ')+' ';
         span.setAttribute('aria-hidden','true');
         span.style.visibility='hidden'; passage.append(span);return span;
       });
@@ -40,7 +41,7 @@ const PalaceNarration = (() => {
     function play() {
       if(!clip || held || !enabled) return;
       const track=clip, token=++attempt;
-      active=true;button.textContent='Mute narration';
+      active=true;button.textContent=palaceText('Mute narration');
       const fail=()=>{ if(clip===track && token===attempt) textOnly(); };
       // A missing or unplayable file must never trap someone on the prologue.
       watchdog=setTimeout(fail,4000);
@@ -55,25 +56,32 @@ const PalaceNarration = (() => {
     }
     button.addEventListener('click',()=>{
       if(!clip) return;
-      if(active) { enabled=false;textOnly();return; }
-      enabled=true;clip.currentTime=0;renderWords();active=true;button.textContent='Mute narration';
+      if(active) { enabled=false;if(palaceLocale) palaceLocale.voiceEnabled=false;textOnly();return; }
+      enabled=true;if(palaceLocale) palaceLocale.voiceEnabled=true;clip.currentTime=0;renderWords();active=true;button.textContent=palaceText('Mute narration');
       if(held) update(); else play();
     });
     return {
       get active(){return active;},
-      start(index,text,onHold) {
-        stop();wholeText=text;cue=passages[index];held=onHold;
-        passage.setAttribute('aria-label',text);
+      start(index,text,onHold,target=defaultPassage) {
+        stop();
+        const recording=palaceLocale?.recording(text);
+        passage=target;
+        wholeText=palaceText(text);
+        cue=recording ? (recording.phrases ? recording : null) : passages[index];
+        held=onHold;
+        if(palaceLocale) enabled=palaceLocale.voiceEnabled;
+        passage.setAttribute('aria-label',wholeText);
         button.hidden=false;clip=player;clip.preload='auto';
-        clip.src='assets/game/palace-opening/prologue-'+(index+1)+'.mp3';
+        clip.src=recording ? 'assets/game/palace-opening/my/'+recording.clip+'.mp3'
+          : 'assets/game/palace-opening/prologue-'+(index+1)+'.mp3?v=little-kyan';
         clip.load();
         const thisClip=clip;
-        clip.onended=()=>{if(clip===thisClip && clip.ended && active && !held){clearWork();ended();}};
+        clip.onended=()=>{if(clip===thisClip && clip.ended && active && !held){clearWork();active=false;button.textContent=palaceText('Play narration');ended();}};
         clip.onerror=()=>{if(clip===thisClip && clip.error)textOnly();};
         clip.onwaiting=()=>{if(active && !held){clearTimeout(watchdog);watchdog=setTimeout(()=>{if(clip===thisClip)textOnly();},5000);}};
         clip.onplaying=()=>{clearTimeout(watchdog);};
         if(!enabled){textOnly();return;}
-        renderWords(); active=true;button.textContent='Mute narration';
+        renderWords(); active=true;button.textContent=palaceText('Mute narration');
         if(!held)play();
       },
       hold(value) {
