@@ -5,7 +5,7 @@ const PalaceModels = (() => {
   const ids = document.currentScript?.dataset.cast?.split(',') || ['palace-guard','patrol','escort','saw-speaking','mother','maya','kan','pone-nar','saw-reading','saw-throne'];
   async function load(id) {
     const folder = /^(wood-|trail-)/.test(id) ? 'village-opening' : 'palace-models';
-    const response = await fetch('assets/game/'+folder+'/'+id+'.glb?v='+(['saw-speaking','escort'].includes(id) ? 'quiet-steps' : 'natural-stance'));
+    const response = await fetch('assets/game/'+folder+'/'+id+'.glb?v='+(/^(wood-|trail-(guard|fright)$|patrol$)/.test(id) ? 'village-strides' : ['saw-speaking','escort'].includes(id) ? 'quiet-steps' : 'natural-stance'));
     if (!response.ok) throw new Error('Could not load '+id);
     const file = await response.arrayBuffer(), header = new DataView(file);
     const jsonBytes = header.getUint32(12,true);
@@ -38,7 +38,7 @@ const PalaceModels = (() => {
       mesh.projected[5*i+3]=uv[2*i]*image.width-.5;
       mesh.projected[5*i+4]=uv[2*i+1]*image.height-.5;
     }
-    loaded.set(id,{mesh,width,height,bones,weights,joints:data.extras.pivots,
+    loaded.set(id,{id,mesh,width,height,bones,weights,packing:data.extras.packing,joints:data.extras.pivots,
       names:data.skins[0].joints.map(i=>data.nodes[i].name)});
   }
   const ready = Promise.allSettled(ids.map(load));

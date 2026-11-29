@@ -109,6 +109,7 @@ def make_character(name):
             a=index+v;b=index+w
             triangles.extend(((a,b,b+offset),(a,b+offset,a+offset)))
 
+    royal_patrol = name in ("patrol", "trail-guard", "trail-fright")
     whole=paint(*(n for n in rig["parts"] if n!="weapon"))
     if name == "saw-throne":
         # Both feet rest on the stool. The chair, stool and side tables share
@@ -265,6 +266,25 @@ def make_character(name):
     # The exposed feet and calves sit behind the continuous fabric at its hem.
     for side in ("far","near"):
         limb = lower_legs[side] if continuous_wrap else paint(side+"Thigh",side+"Shin",side+"Foot")
+        if royal_patrol and side=="far":
+            # The spear hides most of this boot in the original costume atlas.
+            # Fit the matching complete boot between the far knee and ankle.
+            boot = paint("nearThigh", "nearShin", "nearFoot")
+            pixels = np.array(boot)
+            yy, xx = np.indices((height, width), dtype=float)
+            # Remap hip, knee and ankle independently, preserving the sole
+            # below the ankle. The originally occluded thigh needs a back too.
+            src=np.array([joint['near'+k][:2] for k in ('Thigh','Shin','Foot')])
+            dst=np.array([joint['far'+k][:2] for k in ('Thigh','Shin','Foot')])
+            src_y=np.interp(yy,dst[:,1],src[:,1])
+            src_y+=np.minimum(yy-dst[0,1],0)+np.maximum(yy-dst[-1,1],0)/.90
+            unit_x=xx-np.interp(yy,dst[:,1],dst[:,0])
+            src_x=np.interp(src_y,src[:,1],src[:,0])+unit_x/.90
+            sy=np.rint(src_y).astype(int);sx=np.rint(src_x).astype(int)
+            fitted = pixels[np.clip(sy,0,height-1),np.clip(sx,0,width-1)].copy()
+            fitted[(sx<0)|(sx>=width)|(sy<0)|(sy>=height),3]=0
+            fitted[:,:,:3]=(fitted[:,:,:3]*.90).astype(np.uint8)
+            limb=Image.fromarray(fitted)
         z=(-.135 if side=="far" else -.08)*height
         outline("leg",side+"Foot",z,.21,limb,lambda x,y:leg_skin(side,y))
     outline("character","pelvis",0,.30,main,standing_skin)
@@ -292,7 +312,15 @@ def make_character(name):
             outline("arm",side+"Upper",z,.33,arm,arm_skin)
     if "weapon" in rig["parts"]:
         # The shaft passes behind the gripping fingers.
-        outline("weapon","weapon",height*.094,.28)
+        weapon = paint("weapon")
+        if royal_patrol:
+            # Only the wooden shaft belongs to this joint. The adjacent toe in
+            # its source rectangle must not travel with the spear.
+            rgba = np.array(weapon)
+            yy,xx=np.indices((height,width))
+            rgba[(yy>=440) & (xx>165-(yy-440)*.195),3]=0
+            weapon=Image.fromarray(rgba)
+        outline("weapon","weapon",height*.094,.28,weapon)
 
     save(name, width, height, joint, parents, xyz, uv, bones, weights, triangles, textures)
 

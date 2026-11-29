@@ -164,6 +164,8 @@ const PalaceMotion = (() => {
     return model ? [model.width,model.height] : cast?.[id]?.size;
   }
   function stride(id,gait) {
+    const solid=typeof PalaceModels!=='undefined' && PalaceModels.get(id);
+    if(solid) return PalaceWalker.strideLength(solid.joints,solid.height,gait);
     const rig=cast?.[id];
     return rig && typeof PalaceWalker!=='undefined' ? PalaceWalker.strideLength(rig.joints,rig.size[1],gait) : .63;
   }

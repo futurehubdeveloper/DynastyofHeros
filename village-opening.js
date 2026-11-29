@@ -20,7 +20,7 @@ const VillageOpening = (() => {
       [15.3,19.1,'general',tr('Look at their formation. Those are Royal Guards.','သူတို့တန်းစီလာပုံကို ကြည့်။ ဒါ တော်ဝင်အစောင့်တွေပဲ။')],
       [19.1,22,'pyae',tr('Quick! We have to warn them!','မြန်မြန်။ ရွာထဲကို အမြန်သတိပေးရမယ်။')]
     ]},
-    {id:'hut',title:tr('Inside the hut','တဲအိမ်အတွင်း'),duration:48,lines:[
+    {id:'hut',title:tr('Inside the hut','တဲအိမ်အတွင်း'),duration:58.5,lines:[
       [1,3.7,'maya',tr('What’s happened?','ဘာဖြစ်လာကြတာလဲ။')],
       [3.7,6.8,'general',tr('The king’s men are in the village.','ဘုရင့်စစ်သည်တွေ ရွာထဲရောက်နေပြီ။')],
       [6.8,10,'mother',tr('Here? Already? General, will they find us?','ဒီကို ရောက်နေပြီလား။ ဗိုလ်ချုပ်၊ သူတို့ ကျွန်မတို့ကို ရှာတွေ့သွားမှာလား။')],
@@ -29,11 +29,11 @@ const VillageOpening = (() => {
       [18.7,22.1,'maya',tr('I’ll carry him, my lady.','မင်းသမီး၊ သားတော်လေးကို ကျွန်မ ချီသွားပါမယ်။')],
       [22.1,25.3,'general',tr('Mg Kan. Get the two bags.','မောင်ကံ၊ အထုပ်နှစ်ထုပ် ယူခဲ့။')],
       [25.3,27.5,'kan',tr('Yes, Grandpa!','ဟုတ်ကဲ့၊ အဘိုး။')],
-      [27.5,30.4,'tint',tr('Stay close to Grandma.','အဘွားနားက မခွာနဲ့နော်။')],
-      [30.4,33.6,'kan',tr('Aren’t you coming, Pa?','အဖေက လိုက်မလာဘူးလား။')],
-      [33.6,37.6,'tint',tr('I’m staying with Madam. Grandpa and your uncle are staying too.','အဖေက မင်းသမီးနဲ့ ဒီမှာ နေခဲ့မယ်။ အဘိုးနဲ့ ဦးလေးလည်း နေခဲ့မယ်။')],
-      [37.6,40.3,'pyae',tr('I’ll watch the door.','တံခါးဝကို ကျွန်တော် ကြည့်ထားမယ်။')],
-      [40.3,44.1,'mother',tr('Go while he’s asleep.','သားလေး အိပ်နေတုန်း သွားကြပါ။')]
+      [38,40.9,'tint',tr('Stay close to Grandma.','အဘွားနားက မခွာနဲ့နော်။')],
+      [40.9,44.1,'kan',tr('Aren’t you coming, Pa?','အဖေက လိုက်မလာဘူးလား။')],
+      [44.1,48.1,'tint',tr('I’m staying with Madam. Grandpa and your uncle are staying too.','အဖေက မင်းသမီးနဲ့ ဒီမှာ နေခဲ့မယ်။ အဘိုးနဲ့ ဦးလေးလည်း နေခဲ့မယ်။')],
+      [48.1,50.8,'pyae',tr('I’ll watch the door.','တံခါးဝကို ကျွန်တော် ကြည့်ထားမယ်။')],
+      [50.8,54.6,'mother',tr('Go while he’s asleep.','သားလေး အိပ်နေတုန်း သွားကြပါ။')]
     ]},
     {id:'trail',title:tr('The mountain path','တောင်ပေါ်လမ်း'),duration:24,lines:[
       [20.8,23.2,'kan',tr('Grandma, wait for me!','အဘွားရေ၊ ကျွန်တော့်ကို စောင့်ဦး။')]
@@ -53,7 +53,7 @@ const VillageOpening = (() => {
   function load(){
     if(!assets) assets=Promise.allSettled([
       ...scenes.map(s=>picture(s.id,'assets/game/village-opening/'+s.id+'.webp')),
-      picture('glance','assets/game/village-opening/kan-look-downhill.webp'),
+      picture('glance','assets/game/village-opening/kan-look-downhill.webp?v=eyes-down-trail'),
       ...['general','tint','pyae','guard'].map(id=>picture(id,'assets/game/village/'+id+'.webp')),
       ...Object.entries({kan:'kan',mother:'mother',maya:'maya'}).map(([id,file])=>
         picture(id,'assets/game/village-opening/'+file+'-fallback.webp')),
@@ -71,14 +71,15 @@ const VillageOpening = (() => {
   }
   // Sample each rig on demand. Bounded-phase caching lets six actors share the map
   // at phone frame rates, and keeps bone movement tied to distance travelled.
-  function poseFor(model,action,cycles,amount,gather,throwProgress){
+  function poseFor(model,action,cycles,amount,gather,throwProgress,slope=0,pack,bundle=0){
     const phase=Math.floor(((cycles%1)+1)%1*18), fold=Math.round(gather*16);
     const toss=throwProgress===undefined?-1:Math.round(throwProgress*28);
-    const key=[model,action,phase,amount,fold,toss].join('/');
+    const incline=Math.round(slope*5)/5, reach=pack===undefined?-1:Math.round(pack*32);
+    const key=[model,action,phase,amount,fold,toss,incline,reach,bundle].join('/');
     if(poses.has(key))return poses.get(key);
     const tile=document.createElement('canvas');tile.width=288;tile.height=310;
     const g=tile.getContext('2d');g.translate(144,270);let hand;
-    const pose={action,amount,cycles:phase/18,seconds:phase/18*2,gather:fold/16,
+    const pose={action,amount,slope:incline,pack:reach/32,bundle,cycles:phase/18,seconds:phase/18*2,gather:fold/16,
       onGrip:(x,y)=>{hand=[x/215,y/215];}};
     if(toss>=0)pose.throwProgress=toss/28;
     if(!PalaceMotion.draw(g,model,215,pose))return null;
@@ -100,58 +101,94 @@ const VillageOpening = (() => {
     ctx.strokeStyle='#c7aa72';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-4,-18);ctx.lineTo(-4,16);ctx.stroke();ctx.restore();
   }
   function actor(id,model,x,y,h,face=1,dist=0,speed=0,action='walk'){
-    return {id,model,x,y,h,face,cycles:dist/(h*(action==='run'?.55:.46)),speed,action};
+    return {id,model,x,y,h,face,cycles:dist/(h*PalaceMotion.stride(model,action)),speed,action};
   }
   function drawActor(a){
     shadow(a.x,a.y+1,a.h*.18);
     if(a.logs)logs(a);
     if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.28);return;}
     const kneel=a.gather||0;
-    const folded=kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
+    const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
+      : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
     const blend=folded?smooth(clamp((kneel-.15)/.65)):0;
-    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss);
+    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss,a.slope);
     if(!pose){imageAt(a.id.startsWith('royal')?'guard':a.id,a.x,a.y,a.h,a.face);return;}
     const scale=a.h/215;
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face,scale);
     if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
     if(blend>0){ctx.globalAlpha=blend;ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
     ctx.restore();
+    if(a.packing && folded?.hand) a.grip=[a.x+folded.hand[0]*a.h*.72,a.y+folded.hand[1]*a.h*.72];
     if(pose.hand)a.hand=[a.x+a.face*a.h*pose.hand[0],a.y+a.h*pose.hand[1]];
   }
   function world(){
     const bg=imgs[scenes[part].id];if(bg)ctx.drawImage(bg,0,0,1280,720);
     else{ctx.fillStyle='#343644';ctx.fillRect(0,0,1280,720);}
   }
+  // Center of the dirt lane, plank deck and the turn between the two stilt huts.
+  const bridgeRoad=[[-250,744],[20,636],[247,526],[460,429],[570,390],
+                    [800,320],[1040,268],[1095,249],[1140,231],[1174,210]];
+  const bridgeHeight=y=>42+(y-200)*.316;
+  function roadAt(x){
+    let strides=0;
+    for(let i=1;i<bridgeRoad.length;i++){
+      const [ax,ay]=bridgeRoad[i-1],[bx,by]=bridgeRoad[i];
+      const delta=clamp(x-ax,0,bx-ax),slope=(by-ay)/(bx-ax),y=ay+delta*slope;
+      // Integrate dx/height over the perspective change: planted feet keep
+      // the same map speed as a character recedes across the bridge.
+      const h0=bridgeHeight(ay),h1=bridgeHeight(y);
+      strides+=delta && (Math.abs(h1-h0)<.01 ? delta/h0 : delta*Math.log(h1/h0)/(h1-h0));
+      if(x<=bx||i===bridgeRoad.length-1)return {y,slope,strides,h:h1};
+    }
+  }
   function bridge(t){
-    const family=[],floor=x=>x<554?625-.408*x:399-.254*(x-554);
+    const units=[];
     for(const [i,id] of ['pyae','tint','general'].entries()){
-      const a=progress(t,0,8.8),b=progress(t,21.7,26.9);
-      const start=32+i*76,end=408+i*75,x=lerp(start,end,a)+(830+i*3)*b;
-      const y=floor(x)+[15,-13,4][i];
-      const h=clamp(92+(y-230)*.20,65,174),face=t>9.2+i*.17&&t<21.7?-1:1;
-      const d=(end-start)*a+830*b;
-      const unit=actor(id,'wood-'+id,x,y,h,face,d,t<8.8||b>0, b>0?'run':'walk');
-      unit.logs=t<21.7;family.push(unit);
+      const walk=progress(t,0,8.8),run=progress(t,21.75+i*.09,26.68-i*.12);
+      const start=32+i*76, stop=413+i*65, end=1134+i*17;
+      const x=lerp(lerp(start,stop,walk),end,run),r=roadAt(x);
+      const moving=t<8.8 || run>0&&run<1, face=t>9.2+i*.17&&t<21.75?-1:1;
+      const lane=[.075,-.07,.01][i];
+      const roadX=x>1110?1110+(x-1110)*.25:x;
+      const unit=actor(id,'wood-'+id,roadX,r.y+lane*r.h,r.h,face,0,moving,run>0?'run':'walk');
+      const origin=roadAt(run>0?stop:start);
+      unit.cycles=(r.strides-origin.strides)/PalaceMotion.stride(unit.model,unit.action)+i*.28;
+      unit.slope=r.slope;unit.logs=t<21.75;units.push(unit);
     }
-    const guards=[];
     if(t>8.4)for(let i=0;i<3;i++){
-      const p=progress(t,8.4+i*.4,16.9+i*.4),x=lerp(-85-i*43,230-i*66,p),y=floor(x)+(i%2?34:4);
-      guards.push(actor('royal'+i,'patrol',x,y,157,1,p*306,p>0&&p<1));
+      const start=-85-i*43,end=230-i*66,p=progress(t,8.4+i*.4,16.9+i*.4);
+      const x=lerp(start,end,p),r=roadAt(x);
+      const guard=actor('royal'+i,'patrol',x,r.y+(i%2?.105:-.015)*r.h,r.h,1,0,p>0&&p<1);
+      guard.cycles=(r.strides-roadAt(start).strides)/PalaceMotion.stride('patrol','walk')+.31*i;
+      guard.slope=r.slope;units.push(guard);
     }
-    return [...family,...guards];
+    return units;
+  }
+  const wall={x:830,y:294,height:117};
+  const bundleTimes=[[29.3,30.9],[32.1,33.7]];
+  function packPose(lift,bundle){return poseFor('trail-kan-pack','pack',0,0,0,undefined,0,lift,bundle);}
+  function packingAt(t){
+    const bundle=t<31.05?0:1;
+    const lift=bundle===0 ? approach(t,...bundleTimes[0])
+      : t<32.1 ? 1-approach(t,31.05,31.95) : approach(t,...bundleTimes[1]);
+    return {bundle,lift};
   }
   function hut(t){
-    const door=progress(t,44,47.9),leave=progress(t,44.65,47.95), fetch=approach(t,22.7,25.3);
-    const positions=[
-      actor('general','wood-general',378,481,172,1),
-      actor('tint','wood-tint',255,536,180,1),
-      actor('pyae','wood-pyae',lerp(1053,1135,approach(t,38,40)),400,150,-1,82*approach(t,38,40),t>38&&t<40),
+    const door=progress(t,54.5,58.4),leave=progress(t,55.15,58.45);
+    const toWall=approach(t,25.75,28.55),back=approach(t,34.6,37.8);
+    const atWall=toWall-back,kx=lerp(862,wall.x,atWall),ky=lerp(548,wall.y,atWall);
+    const kan=actor('kan','kan',lerp(kx,1183,leave),lerp(ky,316,leave),lerp(lerp(131,wall.height,atWall),93,leave),
+      leave||t>=28.48&&t<37.8?1:-1,237*(toWall+back)+460*leave,
+      t>25.75&&t<28.55||t>34.6&&t<37.8||leave>0);
+    const bend=approach(t,28.55,29.18)*(1-approach(t,33.95,34.55));
+    if(bend){kan.gather=bend;kan.packing=packingAt(t);kan.action='gather-pasoe';}
+    const pyaeMove=approach(t,48.5,50.5);
+    const positions=[actor('general','wood-general',378,481,172,1),actor('tint','wood-tint',255,536,180,1),
+      actor('pyae','wood-pyae',lerp(1053,1135,pyaeMove),400,150,pyaeMove>0&&pyaeMove<1?1:-1,82*pyaeMove,pyaeMove>0&&pyaeMove<1),
       actor('mother','mother',543,418,155,1),
       actor('maya','maya',lerp(729,1180,door),lerp(470,318,door),lerp(167,118,door),door?1:-1,475*door,door>0),
-      actor('kan','kan',lerp(830,1183,leave)-54*fetch*(1-leave),lerp(548,316,leave)-8*fetch*(1-leave),lerp(131,93,leave),leave?1:-1,55*fetch+460*leave,(t>22.7&&t<25.3)||leave>0)
-    ];
-    const leaving=a=>a.id==='maya'?door:a.id==='kan'?leave:0;
-    return positions.filter(a=>leaving(a)<.996);
+      kan];
+    return positions.filter(a=>(a.id==='maya'?door:a.id==='kan'?leave:0)<.996);
   }
   const trailFloor=x=>620-.304*x;
   function trail(t){
@@ -164,7 +201,8 @@ const VillageOpening = (() => {
     if(kan.gather){kan.action='gather-pasoe';kan.speed=0;}
     kan.glance=t>=18.35&&t<20.8;
     const guard=actor('royal','trail-'+(t>=15.7?'fright':'guard'),gx,trailFloor(gx)+5,159,t<15.7?1:-1,
-      (gx+75)*(t<15.7?1:-1),(t>2.4&&t<7.2)||(t>=15.7&&t<18.9),t>=15.7?'run':'walk');
+      (t<15.7 ? gx+75 : 248-gx),(t>2.4&&t<7.2)||(t>=15.7&&t<18.9),t>=15.7?'run':'walk');
+    guard.slope=t>=15.7?.304:-.304;
     if(t>7.05&&t<9.25){guard.action='throw';guard.toss=progress(t,7.05,9.25);}
     return [maya,kan,...(t>2.35&&t<18.95?[guard]:[])];
   }
@@ -174,6 +212,33 @@ const VillageOpening = (() => {
     ctx.bezierCurveTo(17,3,16,-8,4,-22);ctx.lineTo(7,-27);ctx.lineTo(-7,-27);ctx.closePath();
     const fill=ctx.createLinearGradient(-12,0,12,0);fill.addColorStop(0,'#97703b');fill.addColorStop(.45,'#edd6a1');fill.addColorStop(1,'#ad864c');
     ctx.fillStyle=fill;ctx.fill();ctx.stroke();ctx.strokeStyle='#795324';ctx.beginPath();ctx.moveTo(-5,-21);ctx.lineTo(5,-21);ctx.stroke();ctx.restore();
+  }
+  function drawBundles(t,holder){
+    const scale=wall.height*.72;
+    for(const [i,[take,stored]] of bundleTimes.entries()){
+      if(t>=stored || Boolean(holder)!==(t>=take))continue;
+      const floorGrip=packPose(0,i)?.hand;
+      const x=wall.x+(floorGrip?.[0]??(.11+i*.15))*scale;
+      const tieY=wall.y+(floorGrip?.[1]??-.13)*scale;
+      const drop=wall.y-tieY;
+      if(!holder) {shadow(x,wall.y+1,drop*.6);pouch(x,wall.y,drop*29/22);continue;}
+      if(!holder.grip)continue;
+      const [hx,hy]=holder.grip,lip=packPose(1,i)?.hand;
+      ctx.save();
+      if(holder.packing.lift>.68 && lip){
+        const rim=holder.y+lip[1]*scale-2;
+        ctx.beginPath();ctx.rect(0,0,1280,rim);ctx.clip();
+      }
+      pouch(hx,hy+drop,drop*29/22);
+      ctx.restore();
+      // Put the fingertips in front of the knot while their contact point
+      // follows the very same forearm transform that moved the bag.
+      const pose=packPose(holder.packing.lift,i);
+      if(pose){
+        ctx.save();ctx.beginPath();ctx.ellipse(hx,hy-1,scale*.030,scale*.022,0,0,Math.PI*2);ctx.clip();
+        ctx.translate(holder.x,holder.y);ctx.scale(scale/215,scale/215);ctx.drawImage(pose.tile,-144,-270);ctx.restore();
+      }
+    }
   }
   function blade(x,y,angle,size=1){
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size);
@@ -278,25 +343,29 @@ const VillageOpening = (() => {
     line.style.setProperty('--tail',clamp(50+(anchor-center)/Math.max(1,width)*100,8,90)+'%');
   }
   function render(){
-    world();const t=clock,scene=scenes[part],cue=scene.lines.find(l=>t>=l[0]&&t<l[1])||null;
+    const t=clock,scene=scenes[part],cue=scene.lines.find(l=>t>=l[0]&&t<l[1])||null;
+    ctx.save();
+    if(part===1){
+      const focus=approach(t,27.55,29.1)*(1-approach(t,34.2,37.6)), zoom=1+.46*focus;
+      ctx.translate(-zoom*focus*(wall.x-640/1.46),-zoom*focus*(wall.y-360/1.46));
+      ctx.scale(zoom,zoom);
+    }
+    world();
     const cast=[bridge,hut,trail][part](t);
     if(part===2)nest(t);
-    if(part===1&&t<25){
-      pouch(766,548,26);pouch(786,550,23);
-    }
+    if(part===1)drawBundles(t,null);
     for(const a of cast.sort((a,b)=>a.y-b.y)){
-      if(cue?.[2]===a.id&&!a.speed&&!a.glance){a.action='speak';a.cycles=t*.62;}
+      if(cue?.[2]===a.id&&!a.speed&&!a.glance&&!a.packing){a.action='speak';a.cycles=t*.62;}
       drawActor(a);
       if(part===0&&a.id==='royal0'){
         const x=a.x+a.h*.20,y=a.y-a.h*.61;
         ctx.lineWidth=5;ctx.strokeStyle='#765032';ctx.beginPath();ctx.moveTo(x-8,y+26);ctx.lineTo(x,y);ctx.stroke();
         const flicker=2*Math.sin(t*13);ellipse(x,y-6,5,9+flicker,'#f5943b');ellipse(x+1,y-4,2.5,6,'#ffe897');
       }
-      if(part===1&&a.id==='kan'&&t>=25){
-        pouch(a.x-13,a.y-a.h*.17,a.h*.17);pouch(a.x+12,a.y-a.h*.16,a.h*.15);
-      }
+      if(part===1&&a.packing)drawBundles(t,a);
     }
     if(part===2)trailProps(t,cast);
+    ctx.restore();
     dialogue(cue,cast);
   }
   function select(index,time=0){
@@ -334,7 +403,7 @@ const VillageOpening = (() => {
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish();});
   document.addEventListener('visibilitychange',()=>{prior=0;});
   window.addEventListener('resize',()=>{if(complete&&ready)render();});
-  if(my){dialog.lang='my';picker.previousElementSibling.textContent='ဇာတ်ဝင်ခန်း ရွေးချယ်ရန်';}
+  if(my){document.querySelectorAll('.back-to-game').forEach(a=>a.textContent='← ဂိမ်းစာမျက်နှာသို့');dialog.lang='my';picker.previousElementSibling.textContent='ဇာတ်ဝင်ခန်း ရွေးချယ်ရန်';}
   [...picker.options].forEach((option,i)=>option.textContent=scenes[i].title);
   skip.textContent=tr('Skip to battle','တိုက်ပွဲသို့');next.textContent=tr('Next','ရှေ့သို့');
   const loading=dialog.querySelector('.opening-loading');

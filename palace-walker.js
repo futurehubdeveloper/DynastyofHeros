@@ -331,6 +331,7 @@ const PalaceWalker = (() => {
     const run=pose.action==='run', t=pose.seconds||0, rise=pose.rise||0;
     const step=Math.cos(2*Math.PI*phase), arms=pose.action==='throw' || pose.throwProgress!==undefined;
     const carrying=!!j.held && !!j.nearThigh;
+    const villageGait=/^(wood-|patrol$|trail-(guard|fright)$)/.test(model.id || '');
     const chest=amount*(carrying ? .015 : run ? .075 : .030), talking=['speak','guide','command','plead'].includes(pose.action);
     const hip=identity.slice();
     // The supporting leg extends as the body passes over it. A constant
@@ -357,6 +358,28 @@ const PalaceWalker = (() => {
         b.nearUpper=joint(body,j.nearUpper,talking ? -.035*settle : -tug*.5);
         b.nearLower=joint(b.nearUpper,j.nearLower,talking ? -.07*settle : tug);
       }
+      if(pose.action==='pack' && model.packing) {
+        // Solve the boy's empty hand to a tie, lift it over the satchel rim,
+        // then lower his fingers through the opening to release the bundle.
+        const {ties,lip}=model.packing, start=ties[pose.bundle||0];
+        const lift=Math.max(0,Math.min(1,pose.pack||0)), crest=.69;
+        const high=[lip[0]+h*.015,lip[1]-h*.115];
+        const from=lift<crest?start:high,to=lift<crest?high:lip;
+        const u=lift<crest?lift/crest:(lift-crest)/(1-crest);
+        const target=from.map((v,i)=>v+(to[i]-v)*u);
+        const [ax,ay]=j.nearUpper,[ex,ey]=j.nearLower,[wx,wy]=j.nearHand;
+        const upperLength=Math.hypot(ex-ax,ey-ay),lowerLength=Math.hypot(wx-ex,wy-ey);
+        const dx=target[0]-ax,dy=target[1]-ay;
+        const length=Math.max(Math.abs(upperLength-lowerLength)+.01,Math.min(upperLength+lowerLength-.01,Math.hypot(dx,dy)));
+        const bend=Math.acos(Math.max(-1,Math.min(1,(upperLength**2+length**2-lowerLength**2)/(2*upperLength*length))));
+        const direction=Math.atan2(dy,dx);
+        const upper=direction+bend;
+        const lower=Math.atan2(length*Math.sin(direction)-upperLength*Math.sin(upper),
+                               length*Math.cos(direction)-upperLength*Math.cos(upper));
+        const shoulder=upper-Math.atan2(ey-ay,ex-ax),forearm=lower-Math.atan2(wy-ey,wx-ex);
+        b.nearUpper=joint(body,j.nearUpper,shoulder);
+        b.nearLower=joint(b.nearUpper,j.nearLower,forearm-shoulder);
+      }
       return b;
     }
     for(const side of ['near','far']) {
@@ -370,9 +393,11 @@ const PalaceWalker = (() => {
       const center=(j.nearFoot[0]+j.farFoot[0])/2;
       // Ease from the authored three-quarter stance onto two parallel foot
       // tracks. Keep a small perspective offset between left and right.
-      const track=ax+amount*(center-ax)*.64;
+      const track=ax+amount*(center-ax)*(villageGait ? .50 : .64);
       const dx=track-hx-hip[3]+h*(travel*stride*amount+rise*.038+(near?.08:-.11)*gather);
-      const dy=ay-hy-hip[7]-(l1+l2)*(run?.15:.055)*lift*amount;
+      const footTrack=villageGait && !near ? h*.025*amount : 0;
+      const slopeTravel=(pose.slope||0)*h*travel*stride*amount;
+      const dy=ay-hy-hip[7]-footTrack+slopeTravel-(l1+l2)*(run?.15:.055)*lift*amount;
       const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2,Math.hypot(dx,dy)));
       const flex=Math.acos(Math.max(-1,Math.min(1,(l1*l1+distance*distance-l2*l2)/(2*l1*distance))));
       const direction=Math.atan2(dy,dx), upper=direction-flex;
@@ -386,7 +411,9 @@ const PalaceWalker = (() => {
       const arm=side+'Upper',lowerArm=side+'Lower';
       if(!j[arm]) continue;
       const grip=near && j.weapon, counter=step*(near?1:-1);
-      let shoulder=amount*(grip ? .07*counter : (run?.36:.21)*counter);
+      const woodcutter=model.id?.startsWith('wood-');
+      const swing=woodcutter ? (run?.26:.13) : (run?.36:.21);
+      let shoulder=amount*(grip ? .07*counter : swing*counter);
       let elbow=-amount*(grip ? .10 : (run?.30:.10)*(1-.32*counter));
       if(gather) { shoulder-=gather*(near?.70:.56); elbow-=gather*.16; }
       if(talking && near && !grip) { shoulder-=.10; elbow-=.17; }

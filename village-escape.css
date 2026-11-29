@@ -150,3 +150,7 @@ dialog::backdrop { background:#080706ba; }
 }
 #gateTalk[data-arrow="right"]::after { left:auto; right:-9px; transform:rotate(-45deg); }
 #gateTalk[data-arrow="left"]::after { left:-9px; transform:rotate(135deg); }
+.briefing-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.65rem 1rem;margin-top:1rem}
+.briefing-actions #beginVillage {margin:0}
+#watchVillageOpening {color:#fff0cd;background:#3e3027;border-color:#705536;font-weight:bold}
+.briefing-actions .back-to-game {color:#492e15;text-underline-offset:.18em;font-weight:bold}
