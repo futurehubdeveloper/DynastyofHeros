@@ -38,6 +38,16 @@ const poseFrames = {
   'tint-hit': [1, 0, 359, 328, 127],
   'tint-kneel': [25, 12, 207, 244, 125],
   'tint': [20, 50, 294, 392, 162],
+  'general-slip': [0, 0, 367, 350, 121, 0.9, 202, 74],
+  'general-bewildered': [0, 0, 239, 350, 115, 1, 139, 0],
+  'tint-slip': [0, 0, 384, 350, 134, 0.89, 215, 74],
+  'tint-bewildered': [0, 0, 248, 350, 129, 1, 134, 4],
+  'pyae-slip': [0, 0, 417, 350, 188, 0.92, 217, 91],
+  'pyae-bewildered': [0, 0, 276, 350, 121, 1, 119, 0],
+  'guard-slip': [0, 0, 350, 350, 122, 0.9, 182, 105],
+  'guard-bewildered': [0, 0, 239, 350, 86, 1, 93, 21],
+  'commander-slip': [0, 0, 399, 350, 176, 0.9, 263, 91],
+  'commander-bewildered': [0, 0, 263, 350, 160, 1, 174, 0],
   'well': [0, 0, 114, 135, 56]
 };
 
@@ -60,7 +70,7 @@ function aimedSkill() {
   return mode==='backKick' || brotherTechniques[mode] ? mode : mode==='skill';
 }
 for (const model of models) {
-  for (const suffix of ['', '-hit']) {
+  for (const suffix of ['', '-hit', '-slip', '-bewildered']) {
     const key = model + suffix, img = new Image();
     img.dataset.pose=key;
     img.onload = () => { if (battle) paint(); };
@@ -106,6 +116,11 @@ function actorPosition(u) {
     const p=project(villageWidth-3+i*.75+4.3*travel, .25+i*.22-6*travel);
     p.y-=Math.abs(Math.sin(travel*18))*5;
     return p;
+  }
+  if (visual?.kind==='slip' && visual.unit===u) {
+    const foot=project(u.x,u.y);
+    if(!reduced.matches) foot.x+=u.facing*5*Math.sin(Math.PI*visual.t);
+    return foot;
   }
   if (visual?.kind==='strike' && visual.target===u && visual.pushedFrom) {
     const {pushedFrom,t}=visual;
@@ -217,6 +232,19 @@ function groundShadow(img,p,height,facing) {
   contact.addColorStop(0,'#35281eb3');contact.addColorStop(1,'#35281e00');
   ctx.fillStyle=contact;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
+// Reaction frames also specify height relative to idle and the location of their face cue.
+function slipPose(unit) {
+  if(visual?.kind!=='slip') return null;
+  const falling=visual.unit===unit;
+  const key=unit.model+(falling?'-slip':'-bewildered');
+  const img=sprites.get(key);
+  if(!img.naturalWidth) return null;
+  const [, , ,sh,foot,heightRatio,cueX,cueY]=poseFrames[key];
+  const p=actorPosition(unit), h=unitHeight[unit.model]*heightRatio;
+  const facing=falling?unit.facing:Math.sign(actorPosition(visual.unit).x-p.x)||unit.facing;
+  const scale=h/sh;
+  return {img,h,facing,cue:{x:p.x+facing*(cueX-foot)*scale,y:p.y-h+cueY*scale}};
+}
 function drawUnit(u) {
   const {p,hit,rotation,lift}=pose(u), active=selected===u && !u.enemy;
   const color=u===battle.commander?'#ffce69':u.enemy?'#ee7666':active?'#a5f4ff':'#8ed7ef';
@@ -252,17 +280,16 @@ function drawUnit(u) {
     const alternate=sprites.get(visual.kind==='order'?'commander-warCry':u.model+'-'+visual.kind);
     if(alternate?.naturalWidth) img=alternate;
   }
-  const h=unitHeight[u.model] * (kneeling || recovering ? .72 : guarding ? .89 : hit ? .9 : 1);
+  const reaction=slipPose(u);
+  if(reaction) img=reaction.img;
+  const h=reaction?.h ?? unitHeight[u.model] * (kneeling || recovering ? .72 : guarding ? .89 : hit ? .9 : 1);
   if (img.complete && img.naturalWidth) {
     const [sx,sy,sw,sh,foot]=poseFrames[img.dataset.pose];
     const w=h*sw/sh;
     let facing=gateScene==='defeat' && u.enemy ? (p.x>project(8,4).x?-1:1) : kneeling?1:u.facing;
-    if(visual?.kind==='slip' && visual.unit!==u) facing=Math.sign(actorPosition(visual.unit).x-p.x)||facing;
+    if(reaction) facing=reaction.facing;
     groundShadow(img,{x:p.x,y:p.y+lift},h,facing);
     ctx.save(); ctx.translate(p.x,p.y); ctx.scale(facing,1);
-    if (visual?.kind === 'slip' && visual.unit === u) {
-      ctx.rotate(1.35 * Math.min(1, visual.t*5, (1-visual.t)*5));
-    }
     if(tipped) ctx.rotate(-.95*Math.sin(Math.PI*(visual.t-fallStart)/(1-fallStart)));
     if(kicking) {
       const windup=Math.sin(Math.PI*Math.min(1,visual.t/.12));
@@ -517,18 +544,33 @@ function drawPuddle(x,y) {
   ctx.beginPath();ctx.moveTo(-10,1);ctx.quadraticCurveTo(-6,2,0,0);
   ctx.moveTo(5,-2);ctx.lineTo(10,-2.6);ctx.strokeStyle='#efeac4b3';ctx.lineWidth=1;ctx.stroke();ctx.restore();
 }
+function drawReactionCue(brush,cue,falling,facing) {
+  brush.save();
+  if(falling) {
+    brush.translate(cue.x,cue.y);brush.scale(facing,1);
+    brush.lineCap='round';
+    const marks=new Path2D();
+    for(const [x1,y1,x2,y2] of [[1,-5,6,-12],[6,-1,15,-6],[8,4,17,4]]) {
+      marks.moveTo(x1,y1);marks.lineTo(x2,y2);
+    }
+    brush.strokeStyle='#522c25';brush.lineWidth=5;brush.stroke(marks);
+    brush.strokeStyle='#fff1ac';brush.lineWidth=2.5;brush.stroke(marks);
+  } else {
+    const y=Math.max(14,cue.y-12);
+    brush.font='bold 25px Georgia';brush.lineJoin='round';
+    brush.textAlign='center';brush.textBaseline='middle';
+    brush.strokeStyle='#41251d';brush.lineWidth=4;brush.strokeText('?',cue.x,y);
+    brush.fillStyle='#fff0b6';brush.fillText('?',cue.x,y);
+  }
+  brush.restore();
+}
 function drawSlipReactions(units) {
   if(visual?.kind!=='slip') return;
-  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='bold 25px Georgia';ctx.lineJoin='round';
-  for(const u of units) {
-    if(u===visual.unit || !standing(u)) continue;
-    const p=actorPosition(u), h=unitHeight[u.model]*(u.knockedDown ? .72 : u.defending ? .89 : 1);
-    const y=Math.max(14,p.y-h-13);
-    ctx.strokeStyle='#41251d';ctx.lineWidth=4;ctx.strokeText('?',p.x,y);
-    ctx.fillStyle='#fff0b6';ctx.fillText('?',p.x,y);
+  for(const u of units.filter(standing)) {
+    const reaction=slipPose(u), p=actorPosition(u);
+    const cue=reaction?.cue ?? {x:p.x,y:p.y-unitHeight[u.model]};
+    drawReactionCue(ctx,cue,u===visual.unit,u.facing);
   }
-  ctx.restore();
 }
 function drawRushLine({landing,tiles,targets}) {
   const ready=targets.length>0;

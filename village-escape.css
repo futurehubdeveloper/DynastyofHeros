@@ -105,6 +105,9 @@ dialog::backdrop { background:#080706ba; }
 @media(max-width:520px) { #missionBriefing {width:94vw;} .briefing-rules {grid-template-columns:1fr;} }
 
 .battlefield { position:relative; }
+.reaction-preview { margin:.8rem 0; }
+.reaction-preview summary { color:var(--gold); cursor:pointer; }
+.reaction-preview img { display:block; width:100%; height:auto; margin-top:.65rem; }
 .slip-speech {
   position:absolute; z-index:3; width:max-content; max-width:95%; pointer-events:none;
   border:1px solid #946b35; border-radius:9px; padding:.2em .65em;
