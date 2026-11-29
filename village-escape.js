@@ -268,7 +268,7 @@ function drawUnit(u) {
   if (visual?.kind==='strike' && visual.target===u) {
     barHp=Math.max(0,visual.hpBeforeHit-(visual.t>=.46?visual.damage:0));
   }
-  if (barHp<u.maxHp || active || inspected===u) {
+  if ((!busy && (barHp<u.maxHp || active || inspected===u)) || (visual?.kind==='strike' && visual.target===u)) {
     ctx.fillStyle='#211812cf'; ctx.fillRect(p.x-barWidth/2-1,p.y+5,barWidth+2,4);
     ctx.fillStyle=u.enemy?'#f27864':'#79c6a0'; ctx.fillRect(p.x-barWidth/2,p.y+6,barWidth*barHp/u.maxHp,2);
   }
@@ -465,20 +465,30 @@ function drawPuddle(x,y) {
 function paint() {
   ctx.clearRect(0,0,field.width,field.height);
   const canChoose=!busy && !choosingSkill && !battle.result && battle.phase==='family' && standing(selected) && !selected.dazed;
-  const routes=canChoose && mode==='move' && !selected.moved ? battle.routes(selected) : new Map();
+  const showMoves=canChoose && mode==='move' && !selected.moved;
   const targets=canChoose && (mode==='attack'||aimedSkill()) ? battle.targets(selected,aimedSkill()) : [];
-  for(let y=0;y<villageHeight;y++) for(let x=0;x<villageWidth;x++) {
-    const u=battle.at(x,y), tile=tilePath(x,y), gate=isGate(x,y);
-    let fill='transparent', edge='#fff3c52b', width=.65;
-    if(gate) {fill='#e8b13e45';edge='#ffeaad';width=2;}
-    else if(u?.enemy) {fill='#b22d282c';edge='#bd5d4eb3';}
-    else if(routes.has(squareKey(x,y))) {fill='#1578a640';edge='#95deecbd';width=1.3;}
-    if(targets.includes(u)) {fill='#d750348f';edge='#ffe59c';width=3;}
-    if(!busy && x===selected.x&&y===selected.y && standing(selected)) {edge='#d6fcff';width=3;}
-    ctx.fillStyle=fill;ctx.strokeStyle=edge;ctx.lineWidth=width;ctx.fill(tile);ctx.stroke(tile);
-    if(wetTile(x,y)) drawPuddle(x,y);
-    if(gate) {const p=project(x,y);ctx.textAlign='center';ctx.fillStyle='#fff0b1';ctx.font='bold 23px Georgia';ctx.fillText('✦',p.x,p.y+6);}
-    if(keyboard && cursor.x===x && cursor.y===y) {ctx.strokeStyle='white';ctx.lineWidth=3;ctx.setLineDash([5,4]);ctx.stroke(tile);ctx.setLineDash([]);}
+  for(const [dx,dy] of directions) drawPuddle(wellTile.x+dx,wellTile.y+dy);
+  if(showMoves) {
+    const routes=battle.routes(selected);
+    for(let y=0;y<villageHeight;y++) for(let x=0;x<villageWidth;x++) {
+      const gate=isGate(x,y);
+      if(!gate && !routes.has(squareKey(x,y))) continue;
+      const tile=tilePath(x,y);
+      ctx.fillStyle=gate?'#e8b13e45':'#1578a640';
+      ctx.strokeStyle=gate?'#ffeaad':'#95deecbd';ctx.lineWidth=gate?2:1.3;
+      if(x===selected.x && y===selected.y) { ctx.strokeStyle='#d6fcff';ctx.lineWidth=2.5; }
+      ctx.fill(tile);ctx.stroke(tile);
+      if(gate) {const at=project(x,y);ctx.textAlign='center';ctx.fillStyle='#fff0b1';ctx.font='bold 19px Georgia';ctx.fillText('✦',at.x,at.y+5);}
+    }
+  }
+  if(keyboard && canChoose) {
+    if(showMoves) {
+      ctx.save();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.setLineDash([4,4]);
+      ctx.stroke(tilePath(cursor.x,cursor.y));ctx.restore();
+    } else {
+      const at=project(cursor.x,cursor.y);
+      ring(at,8,3,'#fff1b9','transparent',2);
+    }
   }
   const visible=battle.units.filter(u=>gateScene ? u.enemy || gateScene==='family' || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u));
   const well = project(wellTile.x,wellTile.y);
@@ -494,6 +504,15 @@ function paint() {
     drawUnit(u);
   }
   if(!wellDrawn) drawWell();
+  // Mark the units themselves when targeting, keeping the terrain unobstructed.
+  for(const target of targets) {
+    const at=actorPosition(target), height=unitHeight[target.model]*(target.defending ? .89 : 1);
+    ctx.save();ctx.translate(at.x,at.y-height-11);
+    ctx.beginPath();ctx.moveTo(-5,-3);ctx.lineTo(0,3);ctx.lineTo(5,-3);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle='#543222';ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle='#ffda85';ctx.lineWidth=2.5;ctx.stroke();ctx.restore();
+  }
   impact();
   supportAnimation();
   drawActionName();
@@ -569,8 +588,8 @@ function selectHero(u) {
   choosingSkill=false;
   inspected=u;
   if(!u.enemy) {
-    selected=u; mode=u.moved?'attack':'move'; cursor={x:u.x,y:u.y};
-    showStatus(u.name+' · '+(mode==='move'?'Choose a blue tile to move.':'Choose a highlighted enemy to attack.'));
+    selected=u; mode='idle'; cursor={x:u.x,y:u.y};
+    showStatus(u.name+' · Choose a command.');
   } else showStatus(u.name+' · '+u.rank+' Lv. '+u.level+' · '+u.weapon+' · '+fmt(u.hp)+' HP.');
   display();
 }
@@ -585,18 +604,19 @@ async function setMode(cmd) {
     return;
   }
   if(cmd==='wait') {
+    mode='idle';
     selected.moved=selected.acted=true;showStatus(selected.name+' waits. Choose another relative or end the turn.');
   } else if(cmd==='defend') {
     if(!battle.defend(selected)) return;
     showStatus(selected.name+' takes a defensive stance · +30% DEF until the next family turn.');
-    mode=selected.moved?'attack':'move';
+    mode='idle';
   } else if(cmd==='valor' || cmd==='herb') {
     const session=battle, unit=selected;
     const amount=cmd==='herb' ? battle.heal(unit) : 0;
     if(cmd==='valor' ? !battle.castValor(unit) : !amount) return;
     const targets=cmd==='valor' ? battle.family.filter(standing) : [unit];
     showStatus(cmd==='valor'?'“BATTLE!” Valor grants +10% STR and DEF through turn '+(battle.valorReady-1)+'.':unit.name+' recovered '+fmt(amount)+' HP.');
-    busy=true;mode=unit.moved?'attack':'move';display();
+    busy=true;mode='idle';display();
     await tween({kind:cmd,unit,targets,amount},cmd==='valor'?1050:650,session);
     if(battle!==session) return;
     busy=false;
@@ -607,7 +627,8 @@ async function setMode(cmd) {
     showStatus(cmd==='move'?'Choose a blue tile. Gold tiles mark the village entrance.':action+' · '+(battle.targets(selected,skill).length?'Choose a highlighted guard.':'Move closer to a guard.'));
   }
   display();
-  if(aimedSkill()) field.focus({preventScroll:true});
+  if(cmd==='move') { cursor={x:selected.x,y:selected.y}; field.focus({preventScroll:true}); }
+  else if(aimedSkill()) field.focus({preventScroll:true});
 }
 function closeSkills() {
   choosingSkill=false;
@@ -696,8 +717,8 @@ async function activate(x,y,unit=battle.at(x,y)) {
 
     showStatus(selected.name+(selected.dazed?' slipped and is dazed.':selected.escaped?' reached the village entrance.':' moved. Choose an action or another relative.'));
     if(selected.escaped) selected=battle.family.find(standing) || selected;
-    inspected=selected;mode=selected.moved?'attack':'move';
-  } else {showStatus(mode==='move'?'Choose an unoccupied blue tile within three steps.':'Choose a guard highlighted in gold.');return;}
+    inspected=selected;mode='idle';
+  } else {showStatus(mode==='move'?'Choose an unoccupied blue tile within three steps.':mode==='idle'?'Choose Move, Attack, Skills, or Def.':'Choose a guard marked in gold.');return;}
   if(session===battle && ['escaped','defeated-guards'].includes(battle.result)) await gateEnding(session);
   if(session===battle){busy=false;display();}
 }
@@ -749,7 +770,7 @@ async function endTurn() {
     get('gateTalk').hidden=true;
   }
   battle.nextRound();busy=false;
-  selected=battle.family.find(u=>standing(u) && !u.dazed)||battle.family.find(standing)||selected;inspected=selected;mode='move';
+  selected=battle.family.find(u=>standing(u) && !u.dazed)||battle.family.find(standing)||selected;inspected=selected;mode='idle';
   if(!battle.result) showStatus('Turn '+battle.turn+' · '+(notices.length?notices.join(' '):'Choose a relative, then move or attack.'));
   display();
 }
@@ -848,7 +869,7 @@ function start() {
   advanceDialogue?.(true); advanceDialogue=null; gateScene='';
   get('gateTalk').hidden=true;
   battle=new VillageBattle();busy=true;visual=null;selected=battle.family[0];inspected=selected;
-  cursor={x:selected.x,y:selected.y};mode='move';keyboard=false;
+  cursor={x:selected.x,y:selected.y};mode='idle';keyboard=false;
   const roster=get('roster');roster.replaceChildren();
   for(const unit of battle.units) {
     const b=document.createElement('button');b.type='button';b.dataset.unit=unit.id;b.setAttribute('aria-label',unit.name);
