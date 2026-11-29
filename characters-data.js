@@ -353,19 +353,19 @@ window.DOH_CAST = [
     "bio": "Palace guards wear uncovered faces, bronze helmets, cream shirts and maroon paso."
   },
   {
-    "id": "prince-kyan-sit",
-    "name": "Prince Kyan Sit",
-    "title": "The Prince Before the Crown",
+    "id": "prince-saw",
+    "name": "Prince Saw",
+    "title": "The Prince of Bagan",
     "group": "family",
-    "role": "Prince in royal service",
-    "identity": "Kyan after his monastery training",
-    "personality": "Steady, courageous, loyal",
+    "role": "Prince at the Bagan court in 1030",
+    "identity": "Min Saw before his reign as King Saw",
+    "personality": "Decisive, watchful, troubled by the prophecy",
     "traits": [
-      "Horsemanship",
-      "Leadership",
-      "Swordsmanship"
+      "Command",
+      "Resolve",
+      "Royal duty"
     ],
-    "bio": "The years of training with Kan are behind him. As a young prince in royal service, Kyan must learn to lead the men who ride beside him."
+    "bio": "When an earthquake shakes Bagan, Prince Min Saw sends help into the town. The next morning, a prophecy about a newborn boy leads him to order a search."
   },
   {
     "id": "young-nga-kan",
