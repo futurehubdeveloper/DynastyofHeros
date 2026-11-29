@@ -8,8 +8,8 @@
 
 
   const preferred = {
-    family: ['mg-kan','mg-kyan','pyin-sa','anawrahta','min-sithu','a-may-mya','nga-tint','nga-pyae-wa','prince-saw','young-nga-kan','young-nga-kyan'],
-    allies: ['nga-htoo','nga-than','nga-nyo','mae-pan','old-sayadaw','head-sayadaw','young-nga-htoo','young-nga-than'],
+    family: ['young-nga-kan','mg-kan','young-nga-kyan','mg-kyan','pyin-sa','prince-saw','anawrahta','min-sithu','a-may-mya','nga-tint','nga-pyae-wa'],
+    allies: ['young-nga-htoo','nga-htoo','young-nga-than','nga-than','nga-nyo','mae-pan','old-sayadaw','head-sayadaw'],
     paladins: ['nga-lone','nyaung-u-hpi','nga-htwe-yu'],
     military: ['army-general','army-soldiers','palace-guards','royal-commander','royal-soldiers']
   };
