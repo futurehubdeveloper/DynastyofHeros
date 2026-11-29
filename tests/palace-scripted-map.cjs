@@ -19,10 +19,11 @@ function element() {
     removeEventListener: name => listeners.delete(name),
     click() { listeners.get('click')?.(); },
     classList: {add: key => classes.add(key), remove: key => classes.delete(key),
+      contains: key => classes.has(key),
       toggle: (key, value) => value ? classes.add(key) : classes.delete(key)},
     append(child) { this.children.push(child); },
     replaceChildren() { this.children = []; },
-    getContext: () => brush, setAttribute: noop, focus: noop
+    getContext: () => brush, setAttribute: noop, focus: noop, remove: noop
   };
 }
 function byId(id) {
@@ -85,6 +86,15 @@ async function main() {
   const pageTwoStart = clock;
   until(() => room() === 'study');
   assert(clock - pageTwoStart >= 6000 && clock - pageTwoStart <= 11500);
+  const table=actor('Low reading table with manuscripts and a bundle of spare scrolls');
+  assert(Math.abs(parseFloat(table.style.left)-xpos('Prince Min Saw'))<1);
+  assert(parseFloat(table.style.top)>parseFloat(actor('Prince Min Saw').style.top));
+  const shaking=()=>byId('storyWorld').classList.contains('quake');
+  assert(!shaking());
+  until(shaking);
+  const quakeStart=clock;
+  until(()=>!shaking());
+  assert(clock-quakeStart>=2500 && clock-quakeStart<2800);
   until(() => !actor('Palace Guard').hidden);
   assert(byId('storyTalk').hidden);
   const doorway = xpos('Palace Guard');
@@ -93,14 +103,23 @@ async function main() {
   until(() => !byId('storyTalk').hidden);
   assert.equal(byId('storyName').textContent, 'Palace Guard');
   assert.equal(xpos('Palace Guard'), 65);
+  until(() => byId('storySpeech').textContent.includes('open courtyard is safer'));
+  assert.equal(xpos('Prince Min Saw'),35);
+  until(() => xpos('Prince Min Saw')>50);
+  assert.equal(room(),'study');
+  until(() => xpos('Prince Min Saw')>100);
   until(() => room() === 'sitting');
+  const throne = xpos('Prince Min Saw');
+  assert(throne-xpos('Fruit beside the left armrest') < 10);
+  assert(xpos('Jug and cup beside the right armrest')-throne < 10);
   const entrance = xpos('Pone Nar');
   until(() => !byId('storyTalk').hidden);
   assert(xpos('Pone Nar') > entrance + 5);
   until(() => room() === 'chamber');
   until(() => byId('storyNext').textContent === 'Enter courtyard');
   until(() => xpos('Loyal Helper') > 72.5);
-  assert.equal(xpos('Princess Pyin Sa'), 28);
+  assert.equal(xpos('Princess Pyin Sa'), 36);
+  assert.equal(xpos('Mg Kan'),49);
   until(() => xpos('Princess Pyin Sa') > 75);
   until(() => handoffs === 1);
   assert(byId('palaceStory').hidden);

@@ -1,0 +1,251 @@
+// A rigid-jointed 3D model. The costume atlas supplies the skin of each closed
+// mesh. Its skeleton, foot contacts and spear grip are evaluated on the game clock.
+const PalaceWalker = (() => {
+  const sides = 16;
+  const degrees = Math.PI / 180;
+  const models = new Map();
+
+  function build(id, rig, atlas) {
+    const segments = [];
+    const [width, height] = rig.size;
+    const depth = {
+      farThigh:-21, farShin:-21, farFoot:-21, nearThigh:19, nearShin:19, nearFoot:19,
+      farUpper:-27, farLower:-27, body:0, head:6, nearUpper:28, nearLower:32, weapon:35, held:40
+    };
+    // Sample the silhouette at several heights and close the ends. The
+    // ring depth gives the shoulders, face and limbs a three-dimensional profile.
+    for (const [name, [sx,sy,w,h,ox,oy]] of Object.entries(rig.parts)) {
+      const tile = document.createElement('canvas');
+      tile.width=w; tile.height=h;
+      const ctx=tile.getContext('2d', {willReadFrequently:true});
+      ctx.drawImage(atlas,sx,sy,w,h,0,0,w,h);
+      const texture=ctx.getImageData(0,0,w,h);
+      const pixels=new Uint32Array(texture.data.buffer);
+      const vertices=[], indices=[];
+      const thickness=name==='weapon' ? .52 : name==='body' ? .50 : .75;
+      let previous=-1;
+      for (let y=0; y<h; y=Math.min(h, y+Math.min(4,Math.max(1,h-1-y)))) {
+        let left=w,right=-1;
+        for (let x=0; x<w; x++) {
+          const inBody=id!=='palace-guard' || name!=='body' || (x+ox>width*.235 && y+oy>height*.28);
+          if (inBody && (pixels[y*w+x]>>>24)>100) {left=Math.min(left,x);right=x;}
+        }
+        if(right<left) continue;
+        const mid=(left+right)/2, radius=Math.max(.65,(right-left)/2);
+        const row=vertices.length/5;
+        for(let i=0;i<sides;i++){
+          const theta=2*Math.PI*i/sides;
+          const x=mid+radius*Math.cos(theta);
+          vertices.push(x+ox,y+oy,depth[name]+Math.sin(theta)*radius*thickness,
+            Math.min(right,Math.max(left,x)),y);
+        }
+        if(previous>=0){
+          for(let i=0;i<sides;i++){
+            const next=(i+1)%sides;
+            indices.push(previous+i,previous+next,row+i, row+i,previous+next,row+next);
+          }
+        } else {
+          for(let i=1;i<sides-1;i++) indices.push(row,row+i+1,row+i);
+        }
+        previous=row;
+      }
+      for(let i=1;previous>=0 && i<sides-1;i++) indices.push(previous,previous+i,previous+i+1);
+      segments.push({name,vertices:new Float32Array(vertices),indices:new Uint16Array(indices),
+        projected:new Float32Array(vertices.length),pixels,w,h,sx,sy});
+    }
+    const joints={};
+    for(const [name,xy] of Object.entries(rig.joints)) joints[name]=[...xy,depth[name]??32];
+    return {segments,joints,width,height};
+  }
+
+  const identity=[1,0,0,0, 0,1,0,0, 0,0,1,0];
+  function joint(parent,pivot,roll=0,yaw=0,pitch=0) {
+    const c=Math.cos(roll),s=Math.sin(roll),v=Math.cos(yaw),u=Math.sin(yaw);
+    const k=Math.cos(pitch),l=Math.sin(pitch);
+    const r=[c*v,c*u*l-s*k,c*u*k+s*l, s*v,s*u*l+c*k,s*u*k-c*l, -u,v*l,v*k];
+    const [x,y,z]=pivot, out=[];
+    for(let row=0;row<3;row++){
+      const p=row*4, a=parent[p],b=parent[p+1],d=parent[p+2];
+      for(let j=0;j<3;j++) out[p+j]=a*r[j]+b*r[3+j]+d*r[6+j];
+      out[p+3]=parent[p+3]+(a-out[p])*x+(b-out[p+1])*y+(d-out[p+2])*z;
+    }
+    return out;
+  }
+  // Contact, compression, toe-off, heel recovery, high knee, next contact.
+  // Angles are relative to the parent. Positive shin flexion folds the heel back.
+  const strides=[
+    [0,-41,16,14], [.15,-15,34,-2], [.34,32,20,-20], [.48,46,50,-19],
+    [.61,1,102,-12], [.76,-53,86,-4], [.89,-58,38,10], [1,-41,16,14]
+  ];
+  function legPose(phase){
+    const i=strides.findIndex(row=>row[0]>phase);
+    const a=strides[Math.max(0,i-1)], b=strides[i<0?strides.length-1:i];
+    const t=(phase-a[0])/(b[0]-a[0]||1);
+    return a.slice(1).map((n,j)=>(n+(b[j+1]-n)*t)*degrees);
+  }
+  function bones(j,pose,id) {
+    const running=id==='palace-guard' || pose.action==='run';
+    const rate=pose.amount*(running ? 1 : id==='maya' ? .56 : .76), phase=pose.cycles%1, swing=Math.cos(2*Math.PI*phase);
+    const hip=joint(identity,j.body,0,rate*swing*.16);
+    const body=joint(hip,j.body,rate*(running ? .23 : .065),-rate*swing*.22);
+    const nod=pose.action==='speak' ? .035*Math.sin(pose.seconds*3.5) : 0;
+    const result={body,head:joint(body,j.head,-rate*.17+nod,rate*.12)};
+    if(j.held) result.held=joint(body,j.held,-rate*.04);
+    for (const side of ['far','near']) {
+      const near=side==='near', offset=near?0:.5, sign=near?1:-1;
+      const [upper,bend,toe]=legPose((phase+offset)%1);
+      const crouch=pose.rise || 0;
+      const thigh=side+'Thigh',shin=side+'Shin',foot=side+'Foot';
+      result[thigh]=joint(hip,j[thigh],rate*upper-crouch*.92,0,rate*.09*sign);
+      result[shin]=joint(result[thigh],j[shin],rate*bend+crouch*1.64);
+      result[foot]=joint(result[shin],j[foot],rate*(toe-upper-bend)-crouch*.72);
+      const arm=side+'Upper',forearm=side+'Lower';
+      if(!j[arm]) continue;
+      const carry=id==='saw-speaking' && !near ? rate*.88 : 0;
+      const shoulder=near && j.weapon ? rate*(.1+.3*swing) : carry+rate*(.78*sign*swing-.1);
+      const elbow=near && j.weapon ? -rate*.78 : -rate*((running ? .9 : .37)-.26*sign*swing);
+      result[arm]=joint(body,j[arm],shoulder,0,rate*.13*sign);
+      result[forearm]=joint(result[arm],j[forearm],elbow);
+      if(near && j.weapon){
+        // Cancel arm rotation around the hand, allowing the shaft to trail at
+        // running speed without breaking contact between the spear and fingers.
+        result.weapon=joint(result[forearm],j.nearHand,rate*((id==='patrol' ? -.16 : -.47)+.12*swing)-shoulder-elbow-rate*.23);
+      }
+    }
+    return result;
+  }
+
+  // Orthographic, depth-tested textured triangles. This small software renderer
+  // also works on phones where a WebGL context is unavailable.
+  function triangle(mesh,i,j,k,target,zbuffer,W,H){
+    const v=mesh.projected, a=5*i,b=5*j,c=5*k;
+    const x=v[a],y=v[a+1], bx=v[b]-x,by=v[b+1]-y,cx=v[c]-x,cy=v[c+1]-y;
+    const det=bx*cy-by*cx;
+    if(Math.abs(det)<.014) return;
+    const minX=Math.max(0,Math.floor(Math.min(x,v[b],v[c]))),maxX=Math.min(W-1,Math.ceil(Math.max(x,v[b],v[c])));
+    const minY=Math.max(0,Math.floor(Math.min(y,v[b+1],v[c+1]))),maxY=Math.min(H-1,Math.ceil(Math.max(y,v[b+1],v[c+1])));
+    const inv=1/det, dx1=cy*inv,dx2=-by*inv;
+    const z0=v[a+2],z1=v[b+2]-z0,z2=v[c+2]-z0;
+    const u0=v[a+3],u1=v[b+3]-u0,u2=v[c+3]-u0,v0=v[a+4],v1=v[b+4]-v0,v2=v[c+4]-v0;
+    for(let py=minY;py<=maxY;py++){
+      const dy=py+.5-y, dx=minX+.5-x;
+      let t=(dx*cy-dy*cx)*inv, s=(bx*dy-by*dx)*inv;
+      for(let px=minX;px<=maxX;px++,t+=dx1,s+=dx2){
+        if(t<-.0001 || s<-.0001 || t+s>1.0001) continue;
+        const at=py*W+px, z=z0+t*z1+s*z2;
+        if(z<=zbuffer[at]) continue;
+        const color=mesh.pixels[Math.round(v0+t*v1+s*v2)*mesh.w+Math.round(u0+t*u1+s*u2)];
+        if((color>>>24)<95) continue;
+        zbuffer[at]=z;target[at]=color;
+      }
+    }
+  }
+  // All actors share one graphics context. On devices with GPU acceleration the
+  // depth buffer and texture sampling run on the GPU, including group exits.
+  let gpu;
+  function graphics(atlas) {
+    const surface=document.createElement('canvas');
+    surface.width=720; surface.height=540;
+    const gl=surface.getContext('webgl',{alpha:true,depth:true,antialias:true,premultipliedAlpha:false});
+    if(!gl || !gl.createShader) return null;
+    const program=gl.createProgram();
+    const shader=(kind,source)=>{
+      const compiled=gl.createShader(kind);
+      gl.shaderSource(compiled,source);gl.compileShader(compiled);
+      gl.attachShader(program,compiled);
+    };
+    shader(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec2 uv;uniform vec2 screen,origin,textureSize;varying vec2 tex;void main(){gl_Position=vec4(p.x*2./screen.x-1.,1.-p.y*2./screen.y,-p.z/512.,1.);tex=(origin+uv+.5)/textureSize;}');
+    shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 tex;uniform sampler2D skin;void main(){vec4 c=texture2D(skin,tex);if(c.a<.38)discard;gl_FragColor=c;}');
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+    gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
+    const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+    const pos=gl.getAttribLocation(program,'p'),uv=gl.getAttribLocation(program,'uv');
+    gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(uv);
+    const screen=gl.getUniformLocation(program,'screen'),origin=gl.getUniformLocation(program,'origin');
+    gl.uniform2f(gl.getUniformLocation(program,'textureSize'),atlas.naturalWidth,atlas.naturalHeight);
+    const buffers=new WeakMap();
+    return {draw(ctx,W,H,meshes){
+      if(gl.isContextLost() || W>surface.width || H>surface.height)return false;
+      gl.viewport(0,surface.height-H,W,H);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform2f(screen,W,H);
+      for(const mesh of meshes){
+        let pair=buffers.get(mesh);
+        if(!pair){
+          pair=[gl.createBuffer(),gl.createBuffer()];buffers.set(mesh,pair);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pair[1]);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+        }
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pair[1]);gl.bindBuffer(gl.ARRAY_BUFFER,pair[0]);
+        gl.bufferData(gl.ARRAY_BUFFER,mesh.projected,gl.DYNAMIC_DRAW);
+        gl.vertexAttribPointer(pos,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,20,12);
+        gl.uniform2f(origin,mesh.sx,mesh.sy);gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0);
+      }
+      ctx.clearRect(0,0,W,H);ctx.drawImage(surface,0,0,W,H,0,0,W,H);
+      return true;
+    }};
+  }
+
+  function bind(canvas,id,rig,atlas) {
+    if(gpu===undefined) gpu=graphics(atlas);
+    if (!models.has(id)) models.set(id,build(id,rig,atlas));
+    const model=models.get(id);
+    const ctx=canvas.getContext('2d'), W=canvas.width,H=canvas.height;
+    const frame=ctx.createImageData(W,H),target=new Uint32Array(frame.data.buffer);
+    const zbuffer=new Float32Array(W*H);
+    const scale=H/(1.4*model.height);
+    const ground=H/2+model.height*scale/2;
+    return pose=>{
+      const transforms=bones(model.joints,pose,id);
+      let lowest=-Infinity;
+      for(const mesh of model.segments){
+        const m=transforms[mesh.name],v=mesh.vertices,p=mesh.projected;
+        for(let i=0;i<v.length;i+=5){
+          const x=v[i],y=v[i+1],z=v[i+2];
+          let px=m[0]*x+m[1]*y+m[2]*z+m[3];
+          let py=m[4]*x+m[5]*y+m[6]*z+m[7];
+          let pz=m[8]*x+m[9]*y+m[10]*z+m[11];
+          // A long wrap follows its wearer's thighs and ankles. Blend the
+          // front and back edges over the width of the hem to keep one garment.
+          if(mesh.name==='body' && !rig.parts.nearShin && y>model.joints.body[1]){
+            const hip=model.joints.body[1], ankle=model.joints.nearFoot[1];
+            const weight=Math.min(1,(y-hip)/(ankle-hip));
+            const across=Math.min(1,Math.max(0,(x/model.width-.32)/.38));
+            const a=transforms.nearShin,b=transforms.farShin;
+            const offset=(row)=>{
+              const d=row*4,ax=a[d]*x+a[d+1]*y+a[d+2]*z+a[d+3],bx=b[d]*x+b[d+1]*y+b[d+2]*z+b[d+3];
+              return ax+(bx-ax)*across;
+            };
+            px+=(offset(0)-px)*weight;
+            py+=(offset(1)-py)*weight;
+            pz+=(offset(2)-pz)*weight;
+          }
+          p[i]=W/2+scale*(px-model.width/2);
+          p[i+1]=ground+scale*(py-model.height);
+          p[i+2]=pz;
+          p[i+3]=v[i+3];p[i+4]=v[i+4];
+          if(mesh.name.endsWith('Foot')) lowest=Math.max(lowest,p[i+1]);
+        }
+      }
+      const air=Math.max(0,-Math.cos(4*Math.PI*(pose.cycles-.13)));
+      const dy=ground-lowest-pose.amount*air*model.height*scale*.043;
+      for(const mesh of model.segments){
+        for(let i=1;i<mesh.projected.length;i+=5)mesh.projected[i]+=dy;
+      }
+      if(gpu?.draw(ctx,W,H,model.segments)) return;
+      target.fill(0);zbuffer.fill(-Infinity);
+      for(const mesh of model.segments){
+        const indices=mesh.indices;
+        for(let i=0;i<indices.length;i+=3)triangle(mesh,indices[i],indices[i+1],indices[i+2],target,zbuffer,W,H);
+      }
+      ctx.putImageData(frame,0,0);
+    };
+  }
+  return {bind};
+})();

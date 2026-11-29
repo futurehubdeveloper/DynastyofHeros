@@ -3,13 +3,13 @@ const PalaceMotion = (() => {
   const folder = 'assets/game/palace-motion/';
   let cast, atlas;
   const ready = Promise.all([
-    fetch(folder + 'cast.json').then(response => {
+    fetch(folder + 'cast.json?v=palace-cast-2').then(response => {
       if (!response.ok) throw new Error('Palace cast unavailable');
       return response.json();
     }),
     (async () => {
       const texture = new Image();
-      texture.src = folder + 'cast.webp';
+      texture.src = folder + 'cast.webp?v=palace-cast-2';
       await texture.decode();
       return texture;
     })()
@@ -54,6 +54,13 @@ const PalaceMotion = (() => {
   function draw(ctx, id, height, motion = {}) {
     const rig = cast?.[id];
     if (!rig || !height) return false;
+    if ((motion.amount > 0 || motion.rise > 0 || id === 'palace-guard') && typeof PalaceWalker !== 'undefined') {
+      const walker = walkerFor(id,rig);
+      walker.paint({cycles:0,amount:0,seconds:0,...motion});
+      const scale=height/rig.size[1];
+      ctx.drawImage(walker.surface,-rig.size[0]*scale,-height*1.2,rig.size[0]*2*scale,height*1.4);
+      return true;
+    }
     const {joints:j, size:[w,h]} = rig, bones = {};
     const amount = motion.amount || 0, phase = (motion.cycles || 0)%1, stride = motion.stride || .63;
     const t = motion.seconds || 0, action = motion.action || 'listen';
@@ -122,6 +129,16 @@ const PalaceMotion = (() => {
       motion.onGrip((a*px-b*py+x-w/2)*height/h,(b*px+a*py+y-h)*height/h);
     }
     return true;
+  }
+  const walkers = new Map();
+  function walkerFor(id,rig) {
+    if (!walkers.has(id)) {
+      const surface=document.createElement('canvas');
+      surface.height=492;
+      surface.width=Math.round(surface.height*2*rig.size[0]/(1.4*rig.size[1]));
+      walkers.set(id,{surface,paint:PalaceWalker.bind(surface,id,rig,atlas)});
+    }
+    return walkers.get(id);
   }
   return {ready, draw, size:id=>cast?.[id]?.size};
 })();
