@@ -5,7 +5,10 @@ const PalaceModels = (() => {
   const ids = document.currentScript?.dataset.cast?.split(',') || ['palace-guard','patrol','escort','saw-speaking','mother','maya','kan','pone-nar','saw-reading','saw-throne'];
   async function load(id) {
     const folder = /^(wood-|trail-)/.test(id) ? 'village-opening' : 'palace-models';
-    const response = await fetch('assets/game/'+folder+'/'+id+'.glb?v='+(/^(wood-|trail-(guard|fright)$|patrol$)/.test(id) ? 'village-strides' : ['saw-speaking','escort'].includes(id) ? 'quiet-steps' : 'natural-stance'));
+    const version = /^(patrol|trail-guard|trail-fright)$/.test(id) ? 'fuller-trousers'
+      : id.startsWith('wood-') ? 'village-strides'
+      : ['saw-speaking','escort'].includes(id) ? 'quiet-steps' : 'natural-stance';
+    const response = await fetch('assets/game/'+folder+'/'+id+'.glb?v='+version);
     if (!response.ok) throw new Error('Could not load '+id);
     const file = await response.arrayBuffer(), header = new DataView(file);
     const jsonBytes = header.getUint32(12,true);

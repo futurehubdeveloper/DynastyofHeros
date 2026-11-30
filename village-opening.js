@@ -106,15 +106,15 @@ const VillageOpening = (() => {
   function drawActor(a){
     shadow(a.x,a.y+1,a.h*.18);
     if(a.logs)logs(a);
-    if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.28);return;}
+    if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.12,a.turnWidth);return;}
     const kneel=a.gather||0;
     const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
     const blend=folded?smooth(clamp((kneel-.15)/.65)):0;
     const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss,a.slope);
-    if(!pose){imageAt(a.id.startsWith('royal')?'guard':a.id,a.x,a.y,a.h,a.face);return;}
+    if(!pose){imageAt(a.id.startsWith('royal')?'guard':a.id,a.x,a.y,a.h,a.face*(a.turnWidth??1));return;}
     const scale=a.h/215;
-    ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face,scale);
+    ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face*(a.turnWidth??1),scale);
     if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
     if(blend>0){ctx.globalAlpha=blend;ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
     ctx.restore();
@@ -191,18 +191,24 @@ const VillageOpening = (() => {
     return positions.filter(a=>(a.id==='maya'?door:a.id==='kan'?leave:0)<.996);
   }
   const trailFloor=x=>620-.304*x;
+  const hiveAtGuard=13.52, guardFlees=15.7, kanCatchesUp=20.8;
   function trail(t){
-    const up=progress(t,0,7.9),nextStep=progress(t,20.8,24),gx=lerp(-75,248,progress(t,2.4,7.2))-405*progress(t,15.7,18.9);
+    const up=progress(t,0,7.9),nextStep=progress(t,kanCatchesUp,24),gx=lerp(-75,248,progress(t,2.4,7.2))-405*progress(t,guardFlees,18.9);
     const kx=lerp(206,574,up)+657*nextStep;
     const mx=390+Math.min(t,9.3)*63+Math.max(0,t-9.3)*20,kh=141;
     const maya=actor('maya','maya',mx,trailFloor(mx)-11,clamp(184-mx*.051,110,170),1,mx-390,true);
-    const kan=actor('kan','kan',kx,trailFloor(kx)+6,kh,nextStep||t<18.35?1:-1,kx-206,t<7.9||nextStep>0,nextStep?'run':'walk');
-    kan.gather=approach(t,8.44,8.94)*(1-approach(t,15.8,17.1));
+    const lookingBack=t>=hiveAtGuard && t<kanCatchesUp;
+    const kan=actor('kan','kan',kx,trailFloor(kx)+6,kh,lookingBack?-1:1,kx-206,t<7.9||nextStep>0,nextStep?'run':'walk');
+    kan.gather=approach(t,8.44,8.94)*(1-approach(t,hiveAtGuard-.48,hiveAtGuard));
     if(kan.gather){kan.action='gather-pasoe';kan.speed=0;}
-    kan.glance=t>=18.35&&t<20.8;
-    const guard=actor('royal','trail-'+(t>=15.7?'fright':'guard'),gx,trailFloor(gx)+5,159,t<15.7?1:-1,
-      (t<15.7 ? gx+75 : 248-gx),(t>2.4&&t<7.2)||(t>=15.7&&t<18.9),t>=15.7?'run':'walk');
-    guard.slope=t>=15.7?.304:-.304;
+    kan.glance=lookingBack;
+    // Turn about the planted feet as he looks downhill, then pivot uphill to follow Grandma.
+    const turnAt=t<(hiveAtGuard+kanCatchesUp)/2?hiveAtGuard:kanCatchesUp;
+    kan.turnWidth=1-.30*Math.sin(Math.PI*progress(t,turnAt-.14,turnAt+.14));
+    const fleeing=t>=guardFlees;
+    const guard=actor('royal',t>=hiveAtGuard?'trail-fright':'trail-guard',gx,trailFloor(gx)+5,159,fleeing?-1:1,
+      (fleeing ? 248-gx : gx+75),(t>2.4&&t<7.2)||(fleeing&&t<18.9),fleeing?'run':'walk');
+    guard.slope=fleeing?.304:-.304;
     if(t>7.05&&t<9.25){guard.action='throw';guard.toss=progress(t,7.05,9.25);}
     return [maya,kan,...(t>2.35&&t<18.95?[guard]:[])];
   }
@@ -253,7 +259,7 @@ const VillageOpening = (() => {
     if(t<hitTime)return {...hang,angle:0};
     if(t<9.92){const k=progress(t,hitTime,9.92);return {x:hang.x+4*Math.sin(k*11),y:hang.y,angle:.16*Math.sin(k*11)};}
     if(t<10.78){const k=progress(t,9.92,10.78);return {x:lerp(800,781,k),y:lerp(hang.y,trailFloor(781)-25,k*k),angle:-.6*k};}
-    const k=progress(t,10.78,13.52),walk=k*(2-k),x=lerp(781,288,walk);
+    const k=progress(t,10.78,hiveAtGuard),walk=k*(2-k),x=lerp(781,288,walk);
     return {x,y:trailFloor(x)-25-27*Math.abs(Math.sin(k*3*Math.PI))*(1-k),angle:-.6-15.3*walk};
   }
   function nest(t){
@@ -291,7 +297,7 @@ const VillageOpening = (() => {
   }
   function swarm(t){
     const nest=hivePosition(14),k=approach(t,14.8,16.6);
-    const retreat=progress(t,15.7,18.9);
+    const retreat=progress(t,guardFlees,18.9);
     const guardX=248-405*retreat;
     const cx=lerp(nest.x,guardX+38,k),cy=lerp(nest.y,trailFloor(guardX)-117,k);
     if(t<=14.8||t>19.1)return;
@@ -306,7 +312,7 @@ const VillageOpening = (() => {
   }
   function trailProps(t,cast){
     const g=cast.find(a=>a.id==='royal'),kan=cast.find(a=>a.id==='kan');
-    if(kan && kan.gather<.5)sash(kan,t);
+    if(kan && !kan.glance && kan.gather<.5)sash(kan,t);
     if(g&&t<release){
       const hand=g.hand||[g.x+18,g.y-g.h*.44];
       blade(hand[0],hand[1],t<7.05?-.8:-.8-1.2*Math.sin(Math.PI*progress(t,7.05,release)),.75);
@@ -327,7 +333,10 @@ const VillageOpening = (() => {
       for(let i=0;i<7;i++){const a=i*.897;ctx.beginPath();ctx.moveTo(hang.x+Math.cos(a)*(19+k*10),hang.y+Math.sin(a)*(19+k*10));
         ctx.lineTo(hang.x+Math.cos(a)*(31+k*12),hang.y+Math.sin(a)*(31+k*12));ctx.stroke();}
     }
-    if(g&&t>13.52&&t<15.7)surprise(g,t);
+    if(g && t>=hiveAtGuard && t<guardFlees){
+      surprise(g,t);
+      if(kan && !imgs.glance)surprise(kan,t);
+    }
     swarm(t);
   }
   function dialogue(cue,cast){
@@ -393,7 +402,7 @@ const VillageOpening = (() => {
   }
   function forward(){
     if(!ready)return;
-    const stops=part===2?[2.4,7.05,8.16,9.45,10.78,13.54,14.81,15.71,18.37,20.8]:scenes[part].lines.map(l=>l[0]);
+    const stops=part===2?[2.4,7.05,release,hitTime,10.78,hiveAtGuard,14.8,guardFlees,18.9,kanCatchesUp]:scenes[part].lines.map(l=>l[0]);
     const to=stops.find(s=>s>clock+.12);
     if(to!==undefined){clock=to+.01;prior=0;render();}
     else if(part<2)select(part+1);else finish();

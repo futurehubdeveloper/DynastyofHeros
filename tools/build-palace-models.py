@@ -325,7 +325,26 @@ def make_character(name):
     save(name, width, height, joint, parents, xyz, uv, bones, weights, triangles, textures)
 
 
+def fit_patrol_trousers(xyz, joints, bones, weights):
+    """Give each trouser leg room under the tunic, tapering into its own boot."""
+    points = np.asarray(xyz, dtype=float).copy()
+    for side in ("near", "far"):
+        thigh, shin = side + "Thigh", side + "Shin"
+        hip, knee = joints[thigh], joints[shin]
+        length = knee[1] - hip[1]
+        along = (points[:, 1] - hip[1]) / length
+        influence = np.array([sum(w for joint, w in zip(js, ws) if joint in (thigh, shin))
+                              for js, ws in zip(bones, weights)])
+        fullness = influence * smooth(along / .30) * (1 - smooth((along - .74) / .54))
+        axis = hip[0] + along * (knee[0] - hip[0])
+        points[:, 0] += .33 * fullness * (points[:, 0] - axis)
+        points[:, 1] += .12 * length * fullness
+    return points
+
+
 def save(name,w,h,joints,parents,xyz,uv,bones,weights,triangles,textures):
+    if name in ("patrol", "trail-guard", "trail-fright"):
+        xyz = fit_patrol_trousers(xyz, joints, bones, weights)
     names=[n for n in joints if not n.endswith("Hand")]
     converted=lambda p: [(p[0]-w/2)/h,(h-p[1])/h,p[2]/h]
     binbuf=bytearray();views=[];access=[]
