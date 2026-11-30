@@ -413,7 +413,7 @@ const VillageOpening = (() => {
     loading.hidden=false;loading.textContent=tr('Entering the village…','ရွာထဲသို့ ဝင်နေသည်…');
     dialog.querySelector('.opening-stage').style.backgroundImage="url('assets/game/village-opening/bridge.webp')";
     picker.disabled=next.disabled=pause.disabled=true;setPaused(false);if(!dialog.open)dialog.showModal();
-    load().then(()=>{
+    Promise.all([load(), window.playGameSplash?.()]).then(()=>{
       if(complete!==after)return;
       ready=true;loading.hidden=true;picker.disabled=next.disabled=pause.disabled=false;
       select(0);frame=requestAnimationFrame(step);

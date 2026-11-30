@@ -416,14 +416,16 @@
     }
     showLine();
   }
+  let openingStarted = false;
   function visibility() {
+    if (!openingStarted) return;
     narration?.hold(document.hidden || paused);
     if (document.hidden) { holdTimer(); sounds?.stop(); }
     else schedule();
     refreshAnimation();
   }
   function keyboard(event) {
-    if (event.key === 'Escape' && !event.repeat) {
+    if (openingStarted && event.key === 'Escape' && !event.repeat) {
       event.preventDefault();
       event.stopPropagation();
       enterMission();
@@ -457,7 +459,11 @@
   layout.observe(stage); layout.observe(talk);
   frame.classList.add('story-active');
   stage.hidden = false;
-  buildScene();
-  showLine();
+  (window.playGameSplash?.() ?? Promise.resolve()).then(() => {
+    if (finished) return;
+    openingStarted = true;
+    buildScene();
+    showLine();
+  });
   motion?.ready.then(loaded => { if (loaded && !finished) refreshAnimation(); });
 })();

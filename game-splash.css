@@ -1,0 +1,28 @@
+dialog.game-splash {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #100e0c;
+}
+.game-splash::backdrop { background: #100e0c; }
+.game-splash video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.game-splash button {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  padding: .6rem 1.1rem;
+  border: 1px solid #a89266;
+  border-radius: .25rem;
+  color: #fff2d1;
+  background: #241d17;
+  cursor: pointer;
+}
