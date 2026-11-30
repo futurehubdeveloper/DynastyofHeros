@@ -631,7 +631,7 @@ function paint() {
       ring(at,8,3,'#fff1b9','transparent',2);
     }
   }
-  const visible=battle.units.filter(u=>gateScene ? u.enemy || gateScene==='family' || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u) || (visual?.kind==='rush' && (visual.unit===u || visual.hits.some(hit=>hit.target===u))));
+  const visible=battle.units.filter(u=>gateScene ? u.enemy || (gateScene==='family' && u.hp>0) || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u) || (visual?.kind==='rush' && (visual.unit===u || visual.hits.some(hit=>hit.target===u))));
   const well = project(wellTile.x,wellTile.y);
   const drawWell = () => {
     if (!wellImage.naturalWidth) return;
@@ -682,7 +682,7 @@ function display() {
   }
   get('effects').textContent=effects.join(' · ');
   get('phase').textContent='Turn '+battle.turn+' · '+(battle.phase==='guards'?'Royal guards':'Family');
-  get('progress').textContent=battle.family.filter(a=>a.escaped).length+'/3 escaped · '+battle.guards.filter(a=>a.hp<=0).length+'/6 enemies defeated';
+  get('progress').textContent=battle.family.filter(a=>a.escaped).length+' escaped · 1 needed · '+battle.guards.filter(a=>a.hp<=0).length+'/6 enemies defeated';
   const locked=busy || !!battle.result || battle.phase!=='family' || !standing(selected) || selected.dazed;
   get('rootCommands').hidden=choosingSkill;
   get('skillCommands').hidden=!choosingSkill;
@@ -728,7 +728,7 @@ function display() {
   get('outcome').hidden=!result || busy;
   if(result) {
     get('resultTitle').textContent=result==='lost'?'GAME OVER!':'Mission complete';
-    get('resultBody').textContent={escaped:'All three made it through the village entrance.','defeated-guards':'The commander and all five soldiers have been defeated. The road is open.',lost:'No family member remains on the field to complete the escape.'}[result];
+    get('resultBody').textContent={escaped:battle.family.filter(u=>u.escaped).map(u=>u.name).join(', ')+' made it through the village entrance.','defeated-guards':'The commander and all five soldiers have been defeated. The road is open.',lost:'No family member remains on the field to complete the escape.'}[result];
   }
   paint();
 }
@@ -1065,11 +1065,13 @@ async function gateDialogue(unit,line) {
 get('gateNext').onclick=()=>advanceDialogue?.();
 async function gateEnding(session) {
   gateScene='family';
-  session.family.forEach(u=>{u.facing=1;});
+  const survivors=session.family.filter(u=>u.hp>0);
+  const speaker=survivors[0];
+  survivors.forEach(u=>{u.facing=1;});
   paint();
   await new Promise(resolve=>setTimeout(resolve,600));
   if (battle!==session) return;
-  await gateDialogue(session.family[0],"Let’s leave.\nWe’ll deal with them later.");
+  await gateDialogue(speaker,survivors.length===1?"I’ve made it through.":"Let’s leave.\nWe’ll deal with them later.");
   if (battle!==session) return;
   get('gateTalk').hidden=true;
   if (!reduced.matches) await tween({kind:'gateRun'},1100,session);
@@ -1077,7 +1079,7 @@ async function gateEnding(session) {
   gateScene='pursuit';
   paint();
   const officer=session.commander;
-  if (officer) await gateDialogue(officer,'....\nGeneral, you’re still very strong.\nMen!\nChase after them.');
+  if (officer) await gateDialogue(officer,(speaker.id==='general'?'....\nGeneral, you’re still very strong.\n':'')+'Men!\nChase after '+(survivors.length===1?'him.':'them.'));
   if (battle!==session) return;
   gateScene='';
   get('gateTalk').hidden=true;
@@ -1096,7 +1098,7 @@ function start(withOpening = false) {
     const img=document.createElement('img');img.src=portraitPath(unit);img.alt='';b.append(img);
     b.onclick=()=>activate(unit.x,unit.y,unit);roster.append(b);
   }
-  showStatus('The level-60 commander holds the entrance. Escape with all three relatives or defeat all six enemies.');
+  showStatus('The level-60 commander holds the entrance. Escape with any one relative or defeat all six enemies.');
   display();
   if(withOpening === true) playVillageOpening();
   else if(!get('missionBriefing').open) get('missionBriefing').showModal();

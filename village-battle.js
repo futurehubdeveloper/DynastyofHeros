@@ -133,7 +133,7 @@ class VillageBattle {
   }
   canAct(unit) { return !this.result && standing(unit) && !unit.dazed && unit.enemy === (this.phase === 'guards'); }
   checkResult() {
-    if (this.family.every(u => u.escaped)) this.result = 'escaped';
+    if (this.family.some(u => u.escaped)) this.result = 'escaped';
     else if (this.guards.every(u => u.hp <= 0)) this.result = 'defeated-guards';
     else if (!this.family.some(standing)) this.result = 'lost';
     return this.result;
