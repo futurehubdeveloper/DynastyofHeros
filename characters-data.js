@@ -115,7 +115,7 @@ window.DOH_CAST = [
   {
     "id": "anawrahta",
     "name": "King Saw",
-    "title": "King of Pagan",
+    "title": "King of Bagan",
     "group": "family",
     "role": "Ruler and warrior king",
     "identity": "King Kyan's father",
@@ -309,7 +309,7 @@ window.DOH_CAST = [
     "title": "Regular Infantry",
     "group": "military",
     "role": "Regular infantry",
-    "identity": "Soldiers serving in the Pagan army",
+    "identity": "Soldiers serving in the Bagan army",
     "personality": "Trained, coordinated",
     "traits": [
       "Infantry",

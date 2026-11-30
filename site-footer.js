@@ -24,7 +24,7 @@ class SiteFooter extends HTMLElement {
       </style>
       <footer>
         <a href="index.html" aria-label="Dynasty of Heroes homepage"><img src="assets/avatar.png" alt="Dynasty of Heroes"></a>
-        <span>Historical fantasy inspired by Myanmar's Pagan era. Fictional portrayals may differ from historical accounts.</span>
+        <span>Historical fantasy inspired by Myanmar's Bagan era. Fictional portrayals may differ from historical accounts.</span>
         <span class="credit">Developed by <strong>Factory of Future</strong><small>© 2026 Dynasty of Heroes</small></span>
       </footer>`;
   }

@@ -332,6 +332,7 @@ const PalaceWalker = (() => {
     const step=Math.cos(2*Math.PI*phase), arms=pose.action==='throw' || pose.throwProgress!==undefined;
     const carrying=!!j.held && !!j.nearThigh;
     const villageGait=/^(wood-|patrol$|trail-(guard|fright)$)/.test(model.id || '');
+    const patrolWalk=/^(patrol|trail-guard|trail-fright)$/.test(model.id) && pose.action==='walk';
     const chest=amount*(carrying ? .015 : run ? .075 : .030), talking=['speak','guide','command','plead'].includes(pose.action);
     const hip=identity.slice();
     // The supporting leg extends as the body passes over it. A constant
@@ -400,7 +401,13 @@ const PalaceWalker = (() => {
       const dx=track-hx-hip[3]+h*(travel*stride*amount+rise*.038+(near?.08:-.11)*gather);
       const footTrack=villageGait && !near ? h*.025*amount : 0;
       const slopeTravel=(pose.slope||0)*h*travel*stride*amount;
-      const dy=ay-hy-hip[7]-footTrack+slopeTravel-(l1+l2)*(run?.15:.055)*lift*amount;
+      let dy=ay-hy-hip[7]-footTrack+slopeTravel-(l1+l2)*(run?.15:.055)*lift*amount;
+      if(patrolWalk && amount) {
+        // Support the body on a long leg; lift the returning boot with a modest knee bend.
+        const kneeAngle=(8+26*lift)*Math.PI/180;
+        const reachSquared=l1*l1+l2*l2+2*l1*l2*Math.cos(kneeAngle);
+        dy+=amount*(Math.sqrt(Math.max(0,reachSquared-dx*dx))-dy);
+      }
       const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2,Math.hypot(dx,dy)));
       const flex=Math.acos(Math.max(-1,Math.min(1,(l1*l1+distance*distance-l2*l2)/(2*l1*distance))));
       const direction=Math.atan2(dy,dx), upper=direction-flex;

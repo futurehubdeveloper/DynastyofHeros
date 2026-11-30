@@ -14,10 +14,10 @@
     military: ['army-general','army-soldiers','palace-guards','royal-commander','royal-soldiers']
   };
   const categoryDefs = [
-    {id:'all',name:'ALL CHARACTERS',label:'THE PEOPLE OF PAGAN'},
+    {id:'all',name:'ALL CHARACTERS',label:'THE PEOPLE OF BAGAN'},
     {id:'family',name:'FAMILY',label:'Family'},
     {id:'allies',name:'ALLIES & MENTORS',label:'CLOSEST ALLIES & MENTORS'},
-    {id:'paladins',name:'THE THREE PALADINS',label:'HEROES OF PAGAN'},
+    {id:'paladins',name:'THE THREE PALADINS',label:'HEROES OF BAGAN'},
     {id:'military',name:'MILITARY FORCES',label:'MILITARY FORCES'}
   ];
   const categoryLabel = Object.fromEntries(categoryDefs.map(g=>[g.id,g.label]));
