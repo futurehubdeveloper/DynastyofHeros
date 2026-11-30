@@ -363,7 +363,7 @@ const PalaceWalker = (() => {
         // then lower his fingers through the opening to release the bundle.
         const {ties,lip}=model.packing, start=ties[pose.bundle||0];
         const lift=Math.max(0,Math.min(1,pose.pack||0)), crest=.69;
-        const high=[lip[0]+h*.015,lip[1]-h*.115];
+        const high=[lip[0]+h*.065,lip[1]-h*.07];
         const from=lift<crest?start:high,to=lift<crest?high:lip;
         const u=lift<crest?lift/crest:(lift-crest)/(1-crest);
         const target=from.map((v,i)=>v+(to[i]-v)*u);
@@ -373,12 +373,15 @@ const PalaceWalker = (() => {
         const length=Math.max(Math.abs(upperLength-lowerLength)+.01,Math.min(upperLength+lowerLength-.01,Math.hypot(dx,dy)));
         const bend=Math.acos(Math.max(-1,Math.min(1,(upperLength**2+length**2-lowerLength**2)/(2*upperLength*length))));
         const direction=Math.atan2(dy,dx);
-        const upper=direction+bend;
+        // Keep the carrying elbow on the open side, away from the hand bracing the bag.
+        const upper=direction-bend;
         const lower=Math.atan2(length*Math.sin(direction)-upperLength*Math.sin(upper),
                                length*Math.cos(direction)-upperLength*Math.cos(upper));
         const shoulder=upper-Math.atan2(ey-ay,ex-ax),forearm=lower-Math.atan2(wy-ey,wx-ex);
         b.nearUpper=joint(body,j.nearUpper,shoulder);
         b.nearLower=joint(b.nearUpper,j.nearLower,forearm-shoulder);
+        // Keep the fingers pointing into the bag while the forearm swings across.
+        b.packingPalm=joint(b.nearLower,j.nearHand,-forearm);
       }
       return b;
     }
@@ -455,7 +458,13 @@ const PalaceWalker = (() => {
           py+=third*((e[4]-a[4])*x+(e[5]-a[5])*y+(e[6]-a[6])*z+e[7]-a[7]);
           pz+=third*((e[8]-a[8])*x+(e[9]-a[9])*y+(e[10]-a[10])*z+e[11]-a[11]);
         }
-        if(y>height*.90 && names[bones[b]]!=='weapon') bottom=Math.max(bottom,py);
+        if(transforms.packingPalm && names[bones[b]]==='nearLower') {
+          const palm=transforms.packingPalm;
+          const influence=Math.max(0,Math.min(1,(y-model.joints.nearHand[1]+height*.09)/(height*.05)));
+          px+=influence*(palm[0]*x+palm[1]*y+palm[2]*z+palm[3]-px);
+          py+=influence*(palm[4]*x+palm[5]*y+palm[6]*z+palm[7]-py);
+        }
+        if(y>height*.90 && names[bones[b]]!=='weapon' && !(transforms.packingPalm && names[bones[b]]==='nearLower')) bottom=Math.max(bottom,py);
         dst[d]=W/2+(px-width/2)*scale; dst[d+1]=py*scale; dst[d+2]=pz;
       }
       const floor=ground-bottom*scale;
