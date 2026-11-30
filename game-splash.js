@@ -10,7 +10,7 @@ window.playGameSplash = function () {
     dialog.className = 'game-splash';
     dialog.setAttribute('aria-label', 'Dynasty of Heroes');
     const video = document.createElement('video');
-    video.src = 'assets/game/doh-loading.mp4';
+    video.src = 'assets/game/doh-loading.mp4?v=hd-title';
     video.muted = true;
     video.playsInline = true;
     const skip = document.createElement('button');
