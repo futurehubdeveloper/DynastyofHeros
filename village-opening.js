@@ -116,7 +116,9 @@ const VillageOpening = (() => {
     const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
     const blend=folded?smooth(clamp((kneel-.15)/.65)):0;
-    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss,a.slope,undefined,0,a.yaw||0);
+    // Small test steps for the shallow storybook rigs. Keep animation
+    // distance phase in sync with the reduced foot excursion below.
+    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?(a.strideScale||1):0,Math.min(.40,kneel),a.toss,a.slope,undefined,0,a.yaw||0);
     if(!pose){
       const fallback=a.id.startsWith('royal')?'guard':a.id;
       imageAt(imgs[a.model]?a.model:fallback,a.x,a.y,a.h,a.face*(a.turnWidth??1));
@@ -163,7 +165,10 @@ const VillageOpening = (() => {
       const roadX=x>1110?1110+(x-1110)*.25:x;
       const unit=actor(id,'wood-work-'+id,roadX,r.y+lane*r.h,r.h,face,0,moving,run>0?'run':'walk');
       const origin=roadAt(run>0?stop:start);
-      unit.cycles=(r.strides-origin.strides)/PalaceMotion.stride(unit.model,unit.action)+i*.28;
+      // Shorter, more frequent steps keep knee bends contained without
+      // dragging the planted foot across the roadway.
+      unit.strideScale=.62;
+      unit.cycles=(r.strides-origin.strides)/(PalaceMotion.stride(unit.model,unit.action)*unit.strideScale)+i*.28;
       // A subtle three-quarter turn suggests the bridge direction without
       // collapsing these shallow illustrated meshes to paper-thin side views.
       // Ease to face the speaker when stopped, then back toward the village.
@@ -176,7 +181,8 @@ const VillageOpening = (() => {
       const start=-85-i*43,end=230-i*66,p=progress(t,8.4+i*.4,16.9+i*.4);
       const x=lerp(start,end,p),r=roadAt(x);
       const guard=actor('royal'+i,'patrol',x,r.y+(i%2?.105:-.015)*r.h,r.h,1,0,p>0&&p<1);
-      guard.cycles=(r.strides-roadAt(start).strides)/PalaceMotion.stride('patrol','walk')+.31*i;
+      guard.strideScale=.52;
+      guard.cycles=(r.strides-roadAt(start).strides)/(PalaceMotion.stride('patrol','walk')*guard.strideScale)+.31*i;
       // The approaching patrols face the direction they are walking as well.
       guard.yaw=.30*(1-approach(t,16.25+i*.40,17.35+i*.40));
       guard.slope=r.slope;units.push(guard);
