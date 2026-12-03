@@ -57,7 +57,9 @@ const PalaceMotion = (() => {
     const rig = cast?.[id] || solid;
     if (!rig || !height) return false;
     if (solid && typeof PalaceWalker !== 'undefined') {
-      const resting=!motion.amount && !motion.rise && motion.throwProgress===undefined &&
+      // A stationary actor can still turn to face the path. Do not reuse a
+      // cached front-facing idle frame while its skinned body is rotating.
+      const resting=!motion.amount && !motion.rise && !motion.yaw && motion.throwProgress===undefined &&
         (!motion.action || motion.action==='listen' || motion.action==='walk' || motion.action==='run');
       const walker=walkerFor(id,rig,solid,resting);
       const scale=height/solid.height;
