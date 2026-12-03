@@ -1,5 +1,6 @@
 // Zero-dependency headless Chrome capture of the actual bridge cutscene.
 // Logs a small JPEG to GitHub Actions for human visual QA.
+// Run after the profile-shin+shoe retarget to inspect the real camera view.
 const {spawn}=require('node:child_process');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const port=9223,chrome=process.env.CHROME_BIN||'google-chrome';
