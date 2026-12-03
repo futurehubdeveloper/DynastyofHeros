@@ -8,6 +8,7 @@ on:
       - 'palace-motion.js'
       - 'tests/village-bridge-facing.cjs'
       - 'tests/village-guard-march.cjs'
+      - 'tests/village-kan-bag-pickup.cjs'
       - '.github/workflows/village-bridge.yml'
   workflow_dispatch:
 
@@ -23,7 +24,10 @@ jobs:
           node --check village-opening.js
           node --check tests/village-bridge-facing.cjs
           node --check tests/village-guard-march.cjs
+          node --check tests/village-kan-bag-pickup.cjs
       - name: Verify walking direction and 3D heading
         run: node tests/village-bridge-facing.cjs
       - name: Verify Royal Guard gait and spear stance
         run: node tests/village-guard-march.cjs
+      - name: Verify Mg Kan bag pickup arm and hand alignment
+        run: node tests/village-kan-bag-pickup.cjs
