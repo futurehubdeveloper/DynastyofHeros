@@ -73,15 +73,16 @@ const VillageOpening = (() => {
   }
   // Sample each rig on demand. Bounded-phase caching lets six actors share the map
   // at phone frame rates, and keeps bone movement tied to distance travelled.
-  function poseFor(model,action,cycles,amount,gather,throwProgress,slope=0,pack,bundle=0){
+  function poseFor(model,action,cycles,amount,gather,throwProgress,slope=0,pack,bundle=0,yaw=0){
     const phase=Math.floor(((cycles%1)+1)%1*18), fold=Math.round(gather*16);
+    const turn=Math.round(clamp(yaw,-1.2,1.2)*12)/12;
     const toss=throwProgress===undefined?-1:Math.round(throwProgress*28);
     const incline=Math.round(slope*5)/5, reach=pack===undefined?-1:Math.round(pack*32);
-    const key=[model,action,phase,amount,fold,toss,incline,reach,bundle].join('/');
+    const key=[model,action,phase,amount,fold,toss,incline,reach,bundle,turn].join('/');
     if(poses.has(key))return poses.get(key);
     const tile=document.createElement('canvas');tile.width=288;tile.height=310;
     const g=tile.getContext('2d');g.translate(144,270);let hand;
-    const pose={action,amount,slope:incline,pack:reach/32,bundle,cycles:phase/18,seconds:phase/18*2,gather:fold/16,
+    const pose={action,amount,slope:incline,pack:reach/32,bundle,yaw:turn,cycles:phase/18,seconds:phase/18*2,gather:fold/16,
       onGrip:(x,y)=>{hand=[x/215,y/215];}};
     if(toss>=0)pose.throwProgress=toss/28;
     if(!PalaceMotion.draw(g,model,215,pose))return null;
@@ -113,7 +114,7 @@ const VillageOpening = (() => {
     const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
     const blend=folded?smooth(clamp((kneel-.15)/.65)):0;
-    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss,a.slope);
+    const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss,a.slope,undefined,0,a.yaw||0);
     if(!pose){
       const fallback=a.id.startsWith('royal')?'guard':a.id;
       imageAt(imgs[a.model]?a.model:fallback,a.x,a.y,a.h,a.face*(a.turnWidth??1));
@@ -159,6 +160,13 @@ const VillageOpening = (() => {
       const unit=actor(id,'wood-work-'+id,roadX,r.y+lane*r.h,r.h,face,0,moving,run>0?'run':'walk');
       const origin=roadAt(run>0?stop:start);
       unit.cycles=(r.strides-origin.strides)/PalaceMotion.stride(unit.model,unit.action)+i*.28;
+      // Their route climbs toward the bridge (screen right and away from the
+      // camera). Turn the actual 3D mesh toward that route; a horizontal flip
+      // alone left them moonwalking sideways like crabs. Ease back toward the
+      // camera while they stop and talk, then turn again before running.
+      const walkFacing=1.05*(1-approach(t,8.15+i*.05,9.05+i*.05));
+      const runFacing=1.05*approach(t,21.52+i*.09,22.22+i*.09);
+      unit.yaw=Math.max(walkFacing,runFacing);
       unit.slope=r.slope;unit.logs=t<21.75;units.push(unit);
     }
     if(t>8.4)for(let i=0;i<3;i++){
@@ -166,6 +174,8 @@ const VillageOpening = (() => {
       const x=lerp(start,end,p),r=roadAt(x);
       const guard=actor('royal'+i,'patrol',x,r.y+(i%2?.105:-.015)*r.h,r.h,1,0,p>0&&p<1);
       guard.cycles=(r.strides-roadAt(start).strides)/PalaceMotion.stride('patrol','walk')+.31*i;
+      // The approaching patrols face the direction they are walking as well.
+      guard.yaw=1.05*(1-approach(t,16.25+i*.40,17.35+i*.40));
       guard.slope=r.slope;units.push(guard);
     }
     return units;
