@@ -54,6 +54,8 @@ const VillageOpening = (() => {
     if(!assets) assets=Promise.allSettled([
       ...scenes.map(s=>picture(s.id,'assets/game/village-opening/'+s.id+'.webp')),
       picture('glance','assets/game/village-opening/kan-look-downhill.webp?v=eyes-down-trail'),
+      ...['general','tint','pyae'].map(id=>picture('wood-work-'+id,
+        'assets/game/village-opening/wood-work-'+id+'-fallback.webp')),
       ...['general','tint','pyae','guard'].map(id=>picture(id,'assets/game/village/'+id+'.webp')),
       ...Object.entries({kan:'kan',mother:'mother',maya:'maya'}).map(([id,file])=>
         picture(id,'assets/game/village-opening/'+file+'-fallback.webp')),
@@ -112,7 +114,11 @@ const VillageOpening = (() => {
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
     const blend=folded?smooth(clamp((kneel-.15)/.65)):0;
     const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?1:0,Math.min(.40,kneel),a.toss,a.slope);
-    if(!pose){imageAt(a.id.startsWith('royal')?'guard':a.id,a.x,a.y,a.h,a.face*(a.turnWidth??1));return;}
+    if(!pose){
+      const fallback=a.id.startsWith('royal')?'guard':a.id;
+      imageAt(imgs[a.model]?a.model:fallback,a.x,a.y,a.h,a.face*(a.turnWidth??1));
+      return;
+    }
     const scale=a.h/215;
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face*(a.turnWidth??1),scale);
     if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
@@ -150,7 +156,7 @@ const VillageOpening = (() => {
       const moving=t<8.8 || run>0&&run<1, face=t>9.2+i*.17&&t<21.75?-1:1;
       const lane=[.075,-.07,.01][i];
       const roadX=x>1110?1110+(x-1110)*.25:x;
-      const unit=actor(id,'wood-'+id,roadX,r.y+lane*r.h,r.h,face,0,moving,run>0?'run':'walk');
+      const unit=actor(id,'wood-work-'+id,roadX,r.y+lane*r.h,r.h,face,0,moving,run>0?'run':'walk');
       const origin=roadAt(run>0?stop:start);
       unit.cycles=(r.strides-origin.strides)/PalaceMotion.stride(unit.model,unit.action)+i*.28;
       unit.slope=r.slope;unit.logs=t<21.75;units.push(unit);
