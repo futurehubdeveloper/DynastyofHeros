@@ -41,6 +41,7 @@ for (const phase of [0,.125,.25,.375,.5,.625,.75,.875]) {
   assert.ok(Math.abs(pose.pelvis[7])<2,'No stomping torso bounce: phase '+phase);
   assert.ok(nearKnee[0]<nearHip[0]+9,'Near knee should not buckle inward: phase '+phase);
   assert.ok(farKnee[0]>farHip[0]-11,'Far knee should not buckle inward: phase '+phase);
+  console.log('guard gait debug',phase,'near foot',nearFoot[0].toFixed(1),'far foot',farFoot[0].toFixed(1),'near knee',nearKnee[0].toFixed(1),'far knee',farKnee[0].toFixed(1),'hand height',hand[1].toFixed(1));
   assert.ok(farFoot[0]-nearFoot[0]>50,'Feet must keep distinct tracks: phase '+phase);
   assert.ok(hand[1]<251,'Royal Guard spear grip must stay near the chest, phase '+phase+': '+hand[1]);
   for(const p of [nearKnee,farKnee,nearFoot,farFoot,hand])
