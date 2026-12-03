@@ -3,23 +3,21 @@
 const PalaceModels = (() => {
   const loaded = new Map();
   const ids = document.currentScript?.dataset.cast?.split(',') || ['palace-guard','patrol','escort','saw-speaking','mother','maya','kan','pone-nar','saw-reading','saw-throne'];
-  // The three woodcutters were built with one sandal in SIDE profile and
-  // the other painted directly toward the camera. Rotating their shallow 3D
-  // bodies cannot change the direction painted into that front-view sandal.
-  // Reuse the existing side-profile sandal for the second foot, extending its
-  // geometry toward the bridge. This changes only wood-work-* GLBs in memory.
+  // Original woodcutting art has one calf and sandal painted front-on and
+  // the other painted as a side view. The GLBs are shallow, so body yaw alone
+  // cannot rotate those painted views. Use the existing profile shin+shoe on
+  // BOTH legs while walking toward the bridge. Leave every other mesh alone.
   function fixWoodcutterSideFoot(id,data,coords,uv,bones,weights) {
     if (!/^wood-work-(?:general|tint|pyae)$/.test(id)) return false;
     const names=data.skins[0].joints.map(i=>data.nodes[i].name);
-    const near=names.indexOf('nearFoot'), far=names.indexOf('farFoot');
-    if(near<0||far<0) return false;
-    const bounds=()=>({min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ids:[]});
-    const footNear=bounds(), footFar=bounds();
-    const count=coords.length/3;
-    for(let i=0;i<count;i++) {
-      let best=-1,level=-1;
-      for(let k=0;k<4;k++) if(weights[4*i+k]>level){level=weights[4*i+k];best=bones[4*i+k];}
-      const info=best===near?footNear:best===far?footFar:null;
+    const clamp01=t=>Math.max(0,Math.min(1,t));
+    const stats=()=>({min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],ids:[]});
+    const groups=Object.create(null);
+    for(const name of ['nearShin','farShin','nearFoot','farFoot'])groups[name]=stats();
+    for(let i=0;i<coords.length/3;i++) {
+      let best=0;
+      for(let k=1;k<4;k++)if(weights[4*i+k]>weights[4*i+best])best=k;
+      const info=groups[names[bones[4*i+best]]];
       if(!info)continue;
       info.ids.push(i);
       const values=[coords[3*i],uv[2*i],uv[2*i+1]];
@@ -28,24 +26,32 @@ const PalaceModels = (() => {
         info.max[k]=Math.max(info.max[k],values[k]);
       }
     }
-    if(footNear.ids.length<20||footFar.ids.length<20) return false;
-    const nearWidth=footNear.max[0]-footNear.min[0];
-    const srcUVWidth=footNear.max[1]-footNear.min[1],srcUVHeight=footNear.max[2]-footNear.min[2];
-    const farWidth=footFar.max[0]-footFar.min[0];
-    if(Math.min(nearWidth,srcUVWidth,srcUVHeight,farWidth)<.0001)return false;
+    const pairs=[['nearShin','farShin'],['nearFoot','farFoot']];
+    // Validate BOTH pairs before touching the skinned GLB, to avoid partial edits.
+    for(const [nearName,farName] of pairs){
+      const near=groups[nearName],far=groups[farName];
+      if(near.ids.length<16||far.ids.length<16)return false;
+      if(Math.min(near.max[0]-near.min[0],near.max[1]-near.min[1],
+        near.max[2]-near.min[2],far.max[0]-far.min[0])<.0001)return false;
+    }
     const [width,height]=data.extras.size;
-    const pivotLocal=(foot)=>data.extras.pivots[foot][0]/height-width/(2*height);
-    const nearPivot=pivotLocal('nearFoot'),farPivot=pivotLocal('farFoot');
-    const clamp01=t=>Math.max(0,Math.min(1,t));
-    // Only the original camera-facing *nearFoot* island is remapped. Keep
-    // both shins, ankles, body, and the original side-profile farFoot intact.
-    for(const i of footNear.ids) {
-      const x=clamp01((coords[3*i]-footNear.min[0])/nearWidth);
-      const u=clamp01((uv[2*i]-footNear.min[1])/srcUVWidth);
-      const v=clamp01((uv[2*i+1]-footNear.min[2])/srcUVHeight);
-      coords[3*i]=nearPivot+(footFar.min[0]-farPivot)+x*farWidth;
-      uv[2*i]=footFar.min[1]+u*(footFar.max[1]-footFar.min[1]);
-      uv[2*i+1]=footFar.min[2]+v*(footFar.max[2]-footFar.min[2]);
+    const pivotLocal=name=>data.extras.pivots[name][0]/height-width/(2*height);
+    for(const [nearName,farName] of pairs) {
+      const near=groups[nearName],far=groups[farName];
+      const originalWidth=near.max[0]-near.min[0];
+      const nearU=near.max[1]-near.min[1],nearV=near.max[2]-near.min[2];
+      const farWidth=far.max[0]-far.min[0];
+      const nearPivot=pivotLocal(nearName),farPivot=pivotLocal(farName);
+      for(const i of near.ids) {
+        const x=clamp01((coords[3*i]-near.min[0])/originalWidth);
+        const u=clamp01((uv[2*i]-near.min[1])/nearU);
+        const v=clamp01((uv[2*i+1]-near.min[2])/nearV);
+        // Retain this leg's own joint and walk phase, but give its actual
+        // textured triangles the profile geometry and existing side-view art.
+        coords[3*i]=nearPivot+(far.min[0]-farPivot)+x*farWidth;
+        uv[2*i]=far.min[1]+u*(far.max[1]-far.min[1]);
+        uv[2*i+1]=far.min[2]+v*(far.max[2]-far.min[2]);
+      }
     }
     return true;
   }
