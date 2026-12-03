@@ -1,0 +1,23 @@
+name: Village Bridge Visual QA
+
+on:
+  push:
+    paths:
+      - 'tests/capture-village-bridge.cjs'
+      - '.github/workflows/village-visual.yml'
+  workflow_dispatch:
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Launch local game server
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 >/tmp/doh-server.log 2>&1 &
+          echo $! > /tmp/doh-server.pid
+          sleep 2
+      - name: Verify browser availability
+        run: google-chrome --version
+      - name: Capture actual skinning and shoe direction
+        run: node tests/capture-village-bridge.cjs
