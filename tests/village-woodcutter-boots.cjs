@@ -49,6 +49,7 @@ const close=(a,b,eps=.000005)=>Math.abs(a-b)<eps;
 for(const who of ['general','tint','pyae']){
  const file=path.join(root,'assets/game/village-opening/wood-work-'+who+'.glb');
  const model=modelData(file),near=boneGroup(model,'nearFoot'),far=boneGroup(model,'farFoot');
+ const nearShin=boneGroup(model,'nearShin'),farShin=boneGroup(model,'farShin');
  assert.ok(near.length>65 && far.length>75,'model must contain both original sandal artworks');
  const oldCoords=model.coords.slice(),oldUV=model.uv.slice();
  const farRange=range(model.coords,far,3),farUV=range(model.uv,far,2);
@@ -66,19 +67,24 @@ for(const who of ['general','tint','pyae']){
    who+': replace the original frontal shoe texture with side-view artwork');
  assert.ok(!close(newUV[0],frontUV[0]),
    who+': near-foot UVs must no longer select the front-facing sandal');
- for(const i of far){
+ const shinUVBefore=range(oldUV,nearShin,2),sideShinUV=range(oldUV,farShin,2);
+ const shinUVAfter=range(model.uv,nearShin,2);
+ assert.ok(close(shinUVAfter[0],sideShinUV[0]) && close(shinUVAfter[1],sideShinUV[1]),
+    who+': front-facing shin needs side-profile texture too');
+ assert.ok(!close(shinUVAfter[0],shinUVBefore[0]),who+': original front-facing shin art must be replaced');
+ for(const i of [...far,...farShin]){
    assert.ok(close(model.coords[i*3],oldCoords[i*3]),
      who+': preserve the original side-view foot geometry');
    assert.ok(close(model.uv[i*2],oldUV[i*2]),
      who+': preserve the original side-view texture');
  }
- const other=new Set([...near,...far]);
+ const other=new Set([...near,...far,...nearShin,...farShin]);
  for(let i=0;i<model.coords.length/3;i++)if(!other.has(i)) {
    assert.ok(close(model.coords[3*i],oldCoords[3*i]),'keep the original torso, legs and face');
    assert.ok(close(model.uv[2*i],oldUV[2*i]),'keep all non-sandal artwork intact');
  }
  assert.equal(models.fixFootForTest('patrol',model.json,model.coords,model.uv,
    model.bones,model.weights),false,'do not alter palace guards or other models');
- console.log(who+': side-view sandal retarget verified ('+near.length+' front vertices).');
+ console.log(who+': side-view shin and sandal retarget verified ('+(near.length+nearShin.length)+' front leg vertices).');
 }
-console.log('Original woodcutter model foot-orientation fixes: PASS.');
+console.log('Original woodcutter model foot and shin orientation fixes: PASS.');
