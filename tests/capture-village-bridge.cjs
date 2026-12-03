@@ -58,13 +58,22 @@ async function main(){
   // Capture mid-walk, with the source GLBs and their real skinning/shoes.
   await sleep(3000);
   const shot=await cmd('Page.captureScreenshot',{
-    format:'jpeg',quality:62,
+    format:'jpeg',quality:60,
     clip:{x:0,y:170,width:740,height:510,scale:1},
     captureBeyondViewport:false
   });
   if(!shot.data||shot.data.length<300)throw Error('Screenshot was empty');
   console.log('VISUAL_QA_BRIDGE_JPEG='+shot.data);
-  console.log('Visual capture complete. For QA, confirm forward-pointing footwear.');
+  // Also inspect the soldier squad later in the very same 27-second bridge scene.
+  await sleep(10000);
+  const guards=await cmd('Page.captureScreenshot',{
+    format:'jpeg',quality:60,
+    clip:{x:0,y:130,width:740,height:540,scale:1},
+    captureBeyondViewport:false
+  });
+  if(!guards.data||guards.data.length<300)throw Error('Royal Guard screenshot was empty');
+  console.log('VISUAL_QA_GUARDS_JPEG='+guards.data);
+  console.log('Visual capture complete. Both cast groups must retain natural full bodies.');
 }
 main().catch(e=>{console.error(e.stack||e);process.exitCode=1;}).finally(()=>{
   try{ws?.close()}catch(_){}
