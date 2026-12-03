@@ -439,6 +439,15 @@ const PalaceWalker = (() => {
     return b;
   }
 
+  // Rotate the SKINNED model in its own X/Z plane. Mirroring a front-facing
+  // picture only changes left/right; it cannot make a character face a path.
+  // Keeping this optional preserves the existing palace and combat cameras.
+  function facingPoint(x,z,width,yaw=0) {
+    if (!yaw) return [x,z];
+    const centered=x-width/2, c=Math.cos(yaw), s=Math.sin(yaw);
+    return [width/2+centered*c+z*s,z*c-centered*s];
+  }
+
   function bindModel(canvas,model) {
     const {mesh,width,height,bones,weights,names}=model;
     const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,scale=H/(1.4*height);
@@ -472,6 +481,7 @@ const PalaceWalker = (() => {
           py+=influence*(palm[4]*x+palm[5]*y+palm[6]*z+palm[7]-py);
         }
         if(y>height*.90 && names[bones[b]]!=='weapon' && !(transforms.packingPalm && names[bones[b]]==='nearLower')) bottom=Math.max(bottom,py);
+        [px,pz]=facingPoint(px,pz,width,pose.yaw||0);
         dst[d]=W/2+(px-width/2)*scale; dst[d+1]=py*scale; dst[d+2]=pz;
       }
       const floor=ground-bottom*scale;
@@ -487,5 +497,5 @@ const PalaceWalker = (() => {
       }
     };
   }
-  return {bind,bindModel,strideLength};
+  return {bind,bindModel,strideLength,facingPoint};
 })();
