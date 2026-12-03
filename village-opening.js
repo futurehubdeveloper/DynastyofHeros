@@ -75,7 +75,9 @@ const VillageOpening = (() => {
   // at phone frame rates, and keeps bone movement tied to distance travelled.
   function poseFor(model,action,cycles,amount,gather,throwProgress,slope=0,pack,bundle=0,yaw=0){
     const phase=Math.floor(((cycles%1)+1)%1*18), fold=Math.round(gather*16);
-    const turn=Math.round(clamp(yaw,-1.2,1.2)*12)/12;
+    // The illustrated GLBs have shallow depth: keep their faces and torsos
+    // readable instead of rotating them edge-on like cardboard silhouettes.
+    const turn=Math.round(clamp(yaw,-.42,.42)*24)/24;
     const toss=throwProgress===undefined?-1:Math.round(throwProgress*28);
     const incline=Math.round(slope*5)/5, reach=pack===undefined?-1:Math.round(pack*32);
     const key=[model,action,phase,amount,fold,toss,incline,reach,bundle,turn].join('/');
@@ -160,12 +162,11 @@ const VillageOpening = (() => {
       const unit=actor(id,'wood-work-'+id,roadX,r.y+lane*r.h,r.h,face,0,moving,run>0?'run':'walk');
       const origin=roadAt(run>0?stop:start);
       unit.cycles=(r.strides-origin.strides)/PalaceMotion.stride(unit.model,unit.action)+i*.28;
-      // Their route climbs toward the bridge (screen right and away from the
-      // camera). Turn the actual 3D mesh toward that route; a horizontal flip
-      // alone left them moonwalking sideways like crabs. Ease back toward the
-      // camera while they stop and talk, then turn again before running.
-      const walkFacing=1.05*(1-approach(t,8.15+i*.05,9.05+i*.05));
-      const runFacing=1.05*approach(t,21.52+i*.09,22.22+i*.09);
+      // A subtle three-quarter turn suggests the bridge direction without
+      // collapsing these shallow illustrated meshes to paper-thin side views.
+      // Ease to face the speaker when stopped, then back toward the village.
+      const walkFacing=.34*(1-approach(t,8.15+i*.05,9.05+i*.05));
+      const runFacing=.34*approach(t,21.52+i*.09,22.22+i*.09);
       unit.yaw=Math.max(walkFacing,runFacing);
       unit.slope=r.slope;unit.logs=t<21.75;units.push(unit);
     }
@@ -175,7 +176,7 @@ const VillageOpening = (() => {
       const guard=actor('royal'+i,'patrol',x,r.y+(i%2?.105:-.015)*r.h,r.h,1,0,p>0&&p<1);
       guard.cycles=(r.strides-roadAt(start).strides)/PalaceMotion.stride('patrol','walk')+.31*i;
       // The approaching patrols face the direction they are walking as well.
-      guard.yaw=1.05*(1-approach(t,16.25+i*.40,17.35+i*.40));
+      guard.yaw=.30*(1-approach(t,16.25+i*.40,17.35+i*.40));
       guard.slope=r.slope;units.push(guard);
     }
     return units;
