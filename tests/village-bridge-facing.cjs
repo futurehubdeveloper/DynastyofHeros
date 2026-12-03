@@ -74,7 +74,6 @@ assert.equal(events.length, before, 'same turn/stride sample reuses the cache');
 scene.poseForTest('wood-work-general', 'walk', .25, 1, 0, undefined, -.4, undefined, 0, 0);
 assert.equal(events.length, before+1, 'front-facing dialogue does not reuse the side-facing pose');
 
-const walkerSource = fs.readFileSync(path.join(root,'palace-walker.js'),'utf8');
 assert.ok(walkerSource.includes('woodWalk?.028'), 'bridge woodcutters should lift their feet gently');
 assert.ok(walkerSource.includes('woodWalk?.0025'), 'bridge woodcutters should not bounce heavily');
 console.log('Village bridge safe three-quarter facing, softer steps and pose caching: OK.');
