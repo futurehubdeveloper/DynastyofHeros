@@ -1,0 +1,25 @@
+name: Village Cutscene Regression
+
+on:
+  push:
+    paths:
+      - 'village-opening.js'
+      - 'palace-walker.js'
+      - 'palace-motion.js'
+      - 'tests/village-bridge-facing.cjs'
+      - '.github/workflows/village-bridge.yml'
+  workflow_dispatch:
+
+jobs:
+  village-bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check palace-walker.js
+          node --check palace-motion.js
+          node --check village-opening.js
+          node --check tests/village-bridge-facing.cjs
+      - name: Verify walking direction and 3D heading
+        run: node tests/village-bridge-facing.cjs
