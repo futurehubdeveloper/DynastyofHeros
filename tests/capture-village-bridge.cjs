@@ -1,4 +1,5 @@
 // Zero-dependency headless Chrome capture of the actual bridge cutscene.
+// Safe-gait branch preview, without changing live walking animations.
 // Logs a small JPEG to GitHub Actions for human visual QA.
 // Run after the profile-shin+shoe retarget to inspect the real camera view.
 const {spawn}=require('node:child_process');
