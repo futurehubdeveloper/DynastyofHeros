@@ -334,18 +334,20 @@ const PalaceWalker = (() => {
     const villageGait=/^(wood-|patrol$|trail-(guard|fright)$)/.test(model.id || '');
     const woodWalk=(model.id||'').startsWith('wood-work-') && !run;
     const patrolWalk=/^(patrol|trail-guard|trail-fright)$/.test(model.id) && pose.action==='walk';
-    const chest=amount*(carrying ? .015 : run ? .075 : woodWalk ? .022 : .030), talking=['speak','guide','command','plead'].includes(pose.action);
+    // A royal patrol keeps the spear ready near its chest, even when halted.
+    const royalCarry=model.id==='patrol' && !run && ['walk','speak','listen'].includes(pose.action);
+    const chest=amount*(carrying ? .015 : run ? .075 : royalCarry ? .052 : woodWalk ? .022 : .030), talking=['speak','guide','command','plead'].includes(pose.action);
     const hip=identity.slice();
     // The supporting leg extends as the body passes over it. A constant
     // downward offset here crouches the entire cast, even at mid-stance.
     const stride=strideLength(j,h,pose.action);
     // Carry weight over the supporting foot. The shoulders counter the step,
     // while the head and a held child remain comparatively steady.
-    hip[3]=j.nearThigh ? amount*h*(carrying ? .004 : .009)*Math.sin(phase*2*Math.PI) : 0;
-    const twist=amount*(carrying ? .013 : .047)*step;
+    hip[3]=j.nearThigh ? amount*h*(royalCarry ? .002 : carrying ? .004 : .009)*Math.sin(phase*2*Math.PI) : 0;
+    const twist=amount*(royalCarry ? .018 : carrying ? .013 : .047)*step;
     const legSpan=j.nearThigh ? j.nearFoot[1]-j.nearThigh[1] : h*.3;
     // Woodcutters carry heavy bundles, but should not stomp or bounce their torsos.
-    hip[7]=legSpan*amount*((run?.025:woodWalk?.0025:.004)+(run?.025:woodWalk?.002:.005)*Math.cos(4*Math.PI*phase))+rise*h*.07;
+    hip[7]=legSpan*amount*((run?.025:royalCarry?.002:woodWalk?.0025:.004)+(run?.025:royalCarry?.0018:woodWalk?.002:.005)*Math.cos(4*Math.PI*phase))+rise*h*.07;
     const gather=pose.gather||0;
     hip[7]+=gather*h*.21;
     const body=joint(hip,j.body,chest+gather*.90+(pose.action==='bow'?.065*Math.sin(Math.min(1,t)*Math.PI/2):0),twist);
@@ -399,35 +401,46 @@ const PalaceWalker = (() => {
       const center=(j.nearFoot[0]+j.farFoot[0])/2;
       // Ease from the authored three-quarter stance onto two parallel foot
       // tracks. Keep a small perspective offset between left and right.
-      const track=ax+amount*(center-ax)*(villageGait ? .50 : .64);
-      const dx=track-hx-hip[3]+h*(travel*stride*amount+rise*.038+(near?.08:-.11)*gather);
-      const footTrack=villageGait && !near ? h*.025*amount : 0;
+      // Keep each patrol boot on its own track. Moving both toward the body
+      // center caused the awkward crossing-knee shuffle.
+      const track=patrolWalk ? ax : ax+amount*(center-ax)*(villageGait ? .50 : woodWalk ? .22 : .64);
+      const stepReach=patrolWalk ? .58 : woodWalk ? .78 : 1;
+      const dx=track-hx-hip[3]+h*(travel*stride*amount*stepReach+rise*.038+(near?.08:-.11)*gather);
+      const footTrack=villageGait && !near && !patrolWalk ? h*.025*amount : 0;
       const slopeTravel=(pose.slope||0)*h*travel*stride*amount;
       // Reduce the exaggerated raised-knee 'elephant stomp' in the bridge walk.
-      let dy=ay-hy-hip[7]-footTrack+slopeTravel-(l1+l2)*(run?.15:woodWalk?.028:.055)*lift*amount;
+      let dy=ay-hy-hip[7]-footTrack+slopeTravel-(l1+l2)*(run?.15:patrolWalk?.018:woodWalk?.028:.055)*lift*amount;
       if(patrolWalk && amount) {
-        // Support the body on a long leg; lift the returning boot with a modest knee bend.
-        const kneeAngle=(8+26*lift)*Math.PI/180;
+        // Controlled 9-20 degree swing knee; eliminate the old 8-34 degree
+        // exaggerated step that made soldiers look injured.
+        const kneeAngle=(9+11*lift)*Math.PI/180;
         const reachSquared=l1*l1+l2*l2+2*l1*l2*Math.cos(kneeAngle);
         dy+=amount*(Math.sqrt(Math.max(0,reachSquared-dx*dx))-dy);
       }
       const distance=Math.max(Math.abs(l1-l2)+.01,Math.min(l1+l2,Math.hypot(dx,dy)));
       const flex=Math.acos(Math.max(-1,Math.min(1,(l1*l1+distance*distance-l2*l2)/(2*l1*distance))));
-      const direction=Math.atan2(dy,dx), upper=direction-flex;
+      const direction=Math.atan2(dy,dx);
+      // A patrol knee should flex on the same side as its rest pose.
+      const bendSide=patrolWalk && kx<hx ? 1 : -1;
+      const upper=direction+bendSide*flex;
       const lower=Math.atan2(distance*Math.sin(direction)-l1*Math.sin(upper),distance*Math.cos(direction)-l1*Math.cos(upper));
       const blend=Math.min(1,(amount+rise+gather)*4);
       const angle1=(upper-Math.atan2(ky-hy,kx-hx))*blend, angle2=(lower-Math.atan2(ay-ky,ax-kx))*blend;
       b[thigh]=joint(hip,j[thigh],angle1);
       b[shin]=joint(b[thigh],j[shin],angle2-angle1);
-      const pitch=p<support ? (woodWalk?.07:.12)*Math.max(0,(p/support-.72)/.28) : (run?.34:woodWalk?.10:.17)*lift;
+      const pitch=p<support ? (patrolWalk?.045:woodWalk?.07:.12)*Math.max(0,(p/support-.72)/.28) : (run?.34:patrolWalk?.08:woodWalk?.10:.17)*lift;
       b[foot]=joint(b[shin],j[foot],amount*pitch-angle2);
       const arm=side+'Upper',lowerArm=side+'Lower';
       if(!j[arm]) continue;
       const grip=near && j.weapon, counter=step*(near?1:-1);
       const woodcutter=model.id?.startsWith('wood-');
       const swing=woodcutter ? (run?.26:.13) : (run?.36:.21);
-      let shoulder=amount*(grip ? .07*counter : swing*counter);
-      let elbow=-amount*(grip ? .10 : (run?.30:.10)*(1-.32*counter));
+      // Royal soldiers hold the spear high, with an elbow tucked in instead
+      // of pushing its hand down and forward like a walking stick.
+      let shoulder=royalCarry && grip ? -.12+.018*amount*counter
+        : amount*(grip ? .07*counter : swing*counter);
+      let elbow=royalCarry && grip ? -.56+.025*amount*counter
+        : -amount*(grip ? .10 : (run?.30:.10)*(1-.32*counter));
       if(gather) { shoulder-=gather*(near?.70:.56); elbow-=gather*.16; }
       if(talking && near && !grip) { shoulder-=.10; elbow-=.17; }
       if(near && arms) {
@@ -437,7 +450,10 @@ const PalaceWalker = (() => {
       }
       b[arm]=joint(body,j[arm],shoulder);
       b[lowerArm]=joint(b[arm],j[lowerArm],elbow);
-      if(grip) b.weapon=joint(b[lowerArm],j.nearHand,-chest-shoulder-elbow+amount*(-.16+.035*step));
+      if(grip) {
+        const upright=royalCarry ? -.18+.018*amount*step : amount*(-.16+.035*step);
+        b.weapon=joint(b[lowerArm],j.nearHand,-chest-shoulder-elbow+upright);
+      }
     }
     return b;
   }
