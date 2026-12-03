@@ -127,7 +127,9 @@ const VillageOpening = (() => {
     if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
     if(blend>0){ctx.globalAlpha=blend;ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
     ctx.restore();
-    if(a.packing && folded?.hand) a.grip=[a.x+folded.hand[0]*a.h*.72,a.y+folded.hand[1]*a.h*.72];
+    // Keep the bag grip on the same pixel as the *drawn* skinned hand.
+    // The previous .72 multiplier detached the pouch from Mg Kan's fingers.
+    if(a.packing && folded?.hand) a.grip=[a.x+a.face*folded.hand[0]*a.h,a.y+folded.hand[1]*a.h];
     if(pose.hand)a.hand=[a.x+a.face*a.h*pose.hand[0],a.y+a.h*pose.hand[1]];
   }
   function world(){
@@ -194,9 +196,16 @@ const VillageOpening = (() => {
     const door=progress(t,54.5,58.4),leave=progress(t,55.15,58.45);
     const toWall=approach(t,25.75,28.55),back=approach(t,34.6,37.8);
     const atWall=toWall-back,kx=lerp(862,wall.x,atWall),ky=lerp(548,wall.y,atWall);
+    // Plant the feet before picking up the bags. A short pivot turns Mg Kan
+    // toward them before the arm bends; don't snap-flip the body mid-reach.
+    const facingBags=t>=28.20 && t<37.85, facingExit=t>=55.15;
     const kan=actor('kan','kan',lerp(kx,1183,leave),lerp(ky,316,leave),lerp(lerp(131,wall.height,atWall),93,leave),
-      leave||t>=28.48&&t<37.8?1:-1,237*(toWall+back)+460*leave,
+      facingBags||facingExit?1:-1,237*(toWall+back)+460*leave,
       t>25.75&&t<28.55||t>34.6&&t<37.8||leave>0);
+    // Briefly narrow the illustrated profile at the pivot, then restore it.
+    // This simulates a turn without spinning the flat model inside out.
+    const pivot=(start,end)=>Math.abs(Math.cos(Math.PI*progress(t,start,end)));
+    kan.turnWidth=Math.min(1,Math.max(.12,Math.min(pivot(27.85,28.55),pivot(37.50,38.20),pivot(54.80,55.50))));
     const bend=approach(t,28.55,29.18)*(1-approach(t,33.95,34.55));
     if(bend){kan.gather=bend;kan.packing=packingAt(t);kan.action='gather-pasoe';}
     const pyaeMove=approach(t,48.5,50.5);
@@ -259,7 +268,11 @@ const VillageOpening = (() => {
       const pose=packPose(holder.packing.lift,i);
       if(pose){
         ctx.save();ctx.beginPath();ctx.ellipse(hx,hy-1,scale*.030,scale*.022,0,0,Math.PI*2);ctx.clip();
-        ctx.translate(holder.x,holder.y);ctx.scale(scale/215,scale/215);ctx.drawImage(pose.tile,-144,-270);ctx.restore();
+        // Repaint just the fingertips with the same orientation and size as
+        // the character underneath. Using the bag's .72 scale created a
+        // second, misaligned arm that appeared to bend backwards.
+        ctx.translate(holder.x,holder.y);ctx.scale(holder.face*holder.h/215,holder.h/215);
+        ctx.drawImage(pose.tile,-144,-270);ctx.restore();
       }
     }
   }
