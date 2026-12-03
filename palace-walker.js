@@ -384,11 +384,18 @@ const PalaceWalker = (() => {
         const upper=direction-bend;
         const lower=Math.atan2(length*Math.sin(direction)-upperLength*Math.sin(upper),
                                length*Math.cos(direction)-upperLength*Math.cos(upper));
-        const shoulder=upper-Math.atan2(ey-ay,ex-ax),forearm=lower-Math.atan2(wy-ey,wx-ex);
+        // The forearm direction crosses +/-PI as the bag travels over the rim.
+        // Directly subtracting atan2 angles caused a near-360-degree flip,
+        // which visibly twisted Mg Kan's wrist and turned his arm backwards.
+        const shortestTurn=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+        const shoulder=shortestTurn(upper,Math.atan2(ey-ay,ex-ax));
+        const forearm=shortestTurn(lower,Math.atan2(wy-ey,wx-ex));
         b.nearUpper=joint(body,j.nearUpper,shoulder);
         b.nearLower=joint(b.nearUpper,j.nearLower,forearm-shoulder);
-        // Keep the fingers pointing into the bag while the forearm swings across.
-        b.packingPalm=joint(b.nearLower,j.nearHand,-forearm);
+        // A natural wrist adjusts only slightly instead of counter-rotating
+        // the entire forearm and making the fingers point backward.
+        const wrist=-Math.max(-.24,Math.min(.24,forearm*.22));
+        b.packingPalm=joint(b.nearLower,j.nearHand,wrist);
       }
       return b;
     }
