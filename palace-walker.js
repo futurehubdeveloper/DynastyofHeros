@@ -403,8 +403,10 @@ const PalaceWalker = (() => {
       // tracks. Keep a small perspective offset between left and right.
       // Keep each patrol boot on its own track. Moving both toward the body
       // center caused the awkward crossing-knee shuffle.
-      const track=patrolWalk ? ax : ax+amount*(center-ax)*(villageGait ? .50 : woodWalk ? .22 : .64);
-      const stepReach=patrolWalk ? .58 : woodWalk ? .78 : 1;
+      // A guard marches with two distinct, slightly wider boot lanes.
+      const track=patrolWalk ? ax+(near?-.010:.010)*h*amount
+        : ax+amount*(center-ax)*(villageGait ? .50 : woodWalk ? .22 : .64);
+      const stepReach=patrolWalk ? .46 : woodWalk ? .78 : 1;
       const dx=track-hx-hip[3]+h*(travel*stride*amount*stepReach+rise*.038+(near?.08:-.11)*gather);
       const footTrack=villageGait && !near && !patrolWalk ? h*.025*amount : 0;
       const slopeTravel=(pose.slope||0)*h*travel*stride*amount;
