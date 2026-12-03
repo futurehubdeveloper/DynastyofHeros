@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><base href="/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Village Bridge Pose Visual Regression</title>
+<style>
+html,body{margin:0;background:#181818;width:1280px;height:720px;overflow:hidden}
+#villageOpening{position:absolute;left:0;top:0;margin:0;padding:0;border:0;
+  width:1280px;height:720px;max-width:none;max-height:none;background:transparent}
+#villageOpening::backdrop{background:transparent}
+.opening-stage{position:relative;width:1280px;height:720px}
+#openingMap{display:block;width:1280px;height:720px}
+.opening-line{position:absolute;max-width:370px;min-height:45px;z-index:5;
+  padding:12px;background:#ffedc6;color:#50371d;border:2px solid #bf945c;
+  border-radius:12px;font:16px Georgia}
+.opening-line span{display:block}
+.opening-loading,.opening-heading,.opening-controls{position:absolute;top:0;left:0;visibility:hidden}
+</style>
+<script>window.playGameSplash=()=>Promise.resolve()</script>
+<script defer src="/palace-walker.js"></script>
+<script defer src="/palace-models.js" data-cast="wood-work-general,wood-work-tint,wood-work-pyae,patrol"></script>
+<script defer src="/palace-motion.js"></script>
+<script defer src="/village-opening.js"></script>
+<script defer src="/tests/village-visual-launch.js"></script>
+</head><body>
+<dialog id="villageOpening">
+<div class="opening-stage">
+<canvas id="openingMap" width="1280" height="720"></canvas>
+<header class="opening-heading"><h2 id="openingTitle"></h2></header>
+<p class="opening-loading"></p>
+<div class="opening-line" hidden><strong></strong><span></span></div>
+</div>
+<div class="opening-controls">
+<select id="openingScene"><option>Bridge</option><option>Hut</option><option>Trail</option></select>
+<button id="openingPause">Pause</button>
+<button id="openingNext">Next</button>
+<button id="openingSkip">Skip</button>
+</div>
+</dialog></body></html>
