@@ -6,11 +6,11 @@ function playVillageArrival(after) {
   const skip = document.getElementById('arrivalSkip');
   const paragraphs = [
     tr('After escaping the palace, Princess Pyin Sa and her newborn son moved from one hiding place to the next. A May Mya and little Mg Kan stayed with them until they reached a village deep in the hills. There, General Min Sithu and his family gave them a home.',
-      'နန်းတော်က လွတ်လာပြီးနောက် မင်းသမီးပဉ္စနဲ့ မွေးကင်းစသားတော်လေးဟာ တစ်နေရာကနေ တစ်နေရာကို ပြောင်းရွှေ့ပုန်းအောင်းခဲ့ရတယ်။ အမေမြနဲ့ မောင်ကံလေးလည်း အတူလိုက်ပါလာကြတယ်။ နောက်ဆုံးမှာတော့ တောင်တွေကြားက ရွာလေးတစ်ရွာကို ရောက်လာကြပြီး ဗိုလ်ချုပ်မင်းစည်သူတို့ မိသားစုက သူတို့ကို လက်ခံစောင့်ရှောက်ထားခဲ့တယ်။'),
+      'နန်းတော်က လွတ်လာပြီးနောက် မင်းသမီးပဉ္စနဲ့ မွေးကင်းစသားတော်လေးဟာ တစ်နေရာကနေ တစ်နေရာကို ပြောင်းရွှေ့ပုန်းအောင်းခဲ့ရတယ်။ အမေမြနဲ့ မောင်ကံလေးလည်း အတူလိုက်ပါလာကြတယ်။ နောက်ဆုံးမှာတော့ တောင်တွေကြားက ရွာလေးတစ်ရွာကို ရောက်လာကြပြီး စစ်သူကြီးဟောင်း မင်းစည်သူတို့ မိသားစုက သူတို့ကို လက်ခံစောင့်ရှောက်ထားခဲ့တယ်။'),
     tr('In time, the princess stopped waking at every footstep outside. She began to imagine her son growing up in that village.',
       'ရက်တွေကြာလာတော့ အိမ်အပြင်မှာ ခြေသံကြားတိုင်း မင်းသမီး လန့်နိုးမနေတော့ဘူး။ သားလေး ဒီရွာမှာ ကြီးပြင်းလာမယ့်ပုံကိုတောင် သူ မြင်ယောင်မိလာတယ်။'),
     tr('Then one day, on their way home from gathering firewood, the general and his sons spotted royal guards on the village road.',
-      'ဒီလိုနဲ့ တစ်နေ့မှာတော့ ဗိုလ်ချုပ်နဲ့ သူ့သားနှစ်ယောက်ဟာ ထင်းခွေပြီး အိမ်အပြန် ရွာကိုလာတဲ့ လမ်းပေါ်မှာ နန်းစောင့်တပ်သားတွေကို လှမ်းမြင်လိုက်ကြတယ်။')
+      'ဒီလိုနဲ့ တစ်နေ့မှာတော့ စစ်သူကြီးဟောင်းနဲ့ သူ့သားနှစ်ယောက်ဟာ ထင်းခွေပြီး အိမ်အပြန် ရွာကိုလာတဲ့ လမ်းပေါ်မှာ နန်းစောင့်တပ်သားတွေကို လှမ်းမြင်လိုက်ကြတယ်။')
   ];
   document.getElementById('arrivalNarration').replaceChildren(...paragraphs.map(text => {
     const paragraph = document.createElement('p');

@@ -8,7 +8,7 @@ const VillageOpening = (() => {
   const my=/^(my|mm)$/.test(new URLSearchParams(location.search).get('lang')||'');
   const tr=(en,mm)=>my?mm:en;
   const names={
-    general:tr('General Min Sithu','ဗိုလ်ချုပ် မင်းစည်သူ'),tint:tr('Nga Tint','ငတင့်'),pyae:tr('Nga Pyae Wa','ငပြည့်ဝ'),
+    general:tr('General Min Sithu','စစ်သူကြီးဟောင်း မင်းစည်သူ'),tint:tr('Nga Tint','ငတင့်'),pyae:tr('Nga Pyae Wa','ငပြည့်ဝ'),
     maya:tr('A May Mya','အမေမြ'),mother:tr('Princess Pyin Sa','မင်းသမီး ပဉ္စ'),kan:tr('Mg Kan','မောင်ကံ')
   };
   const scenes=[
@@ -23,7 +23,7 @@ const VillageOpening = (() => {
     {id:'hut',title:tr('Inside the hut','တဲအိမ်အတွင်း'),duration:58.5,lines:[
       [1,3.7,'maya',tr('What’s happened?','ဘာဖြစ်လာကြတာလဲ။')],
       [3.7,6.8,'general',tr('The king’s men are in the village.','ဘုရင့်စစ်သည်တွေ ရွာထဲရောက်နေပြီ။')],
-      [6.8,10,'mother',tr('Here? Already? General, will they find us?','ဒီကို ရောက်နေပြီလား။ ဗိုလ်ချုပ်၊ သူတို့ ကျွန်မတို့ကို ရှာတွေ့သွားမှာလား။')],
+      [6.8,10,'mother',tr('Here? Already? General, will they find us?','ဒီကို ရောက်နေပြီလား။ စစ်သူကြီး၊ သူတို့ ကျွန်မတို့ကို ရှာတွေ့သွားမှာလား။')],
       [10,14.2,'general',tr('They’re searching every house. If we stay, they will. We have to leave now.','တစ်အိမ်တက်ဆင်း လိုက်ရှာနေတာ။ ဒီမှာ ဆက်နေရင် တွေ့သွားလိမ့်မယ်။ အခုထွက်မှ ဖြစ်မယ်။')],
       [14.2,18.7,'mother',tr('I can’t make that climb. Take my son.','ကျွန်မ ဒီတောင်ကို မတက်နိုင်ဘူး။ ကျွန်မသားလေးကို ခေါ်သွားပါ။')],
       [18.7,22.1,'maya',tr('I’ll carry him, my lady.','မင်းသမီး၊ သားတော်လေးကို ကျွန်မ ချီသွားပါမယ်။')],
