@@ -1,0 +1,23 @@
+name: Export DOH character images for the internal character bible
+on:
+  push:
+    branches: ['work/character-bible-assets-20261204']
+    paths:
+      - '.github/workflows/export-character-bible-assets.yml'
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare reference artwork bundle
+        run: |
+          mkdir -p character-bible-images
+          cp assets/fullbody/*.webp character-bible-images/
+          cp characters-data.js character-bible-images/
+          echo "Reference images are the website full-body versions; no generated replacement." > character-bible-images/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: character-bible-reference-images
+          path: character-bible-images/
+          retention-days: 2
