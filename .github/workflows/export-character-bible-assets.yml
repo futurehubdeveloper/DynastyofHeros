@@ -15,6 +15,10 @@ jobs:
           mkdir -p character-bible-images
           cp assets/fullbody/*.webp character-bible-images/
           cp characters-data.js character-bible-images/
+          mkdir -p character-bible-images/Pone-Nar-Originals
+          cp assets/game/palace-models/pone-nar.glb character-bible-images/Pone-Nar-Originals/
+          cp assets/game/palace-opening/pone-nar-portrait.webp character-bible-images/Pone-Nar-Originals/
+          cp assets/game/palace-opening/pone-nar.webp character-bible-images/Pone-Nar-Originals/
           echo "Reference images are the website full-body versions; no generated replacement." > character-bible-images/README.txt
       - uses: actions/upload-artifact@v4
         with:
