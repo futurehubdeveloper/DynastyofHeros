@@ -1,5 +1,13 @@
 'use strict';
 const get = id => document.getElementById(id);
+const villageMyanmar = /^(my|mm)$/.test(new URLSearchParams(location.search).get('lang') || '');
+const villageText = (english, myanmar) => villageMyanmar ? myanmar : english;
+if (villageMyanmar) {
+  for (const element of document.querySelectorAll('[data-village-my]')) {
+    element.textContent = element.dataset.villageMy;
+    element.lang = 'my';
+  }
+}
 const field = get('field'), ctx = field.getContext('2d');
 const art = 'assets/game/village/';
 const models = ['general','tint','pyae','guard','commander'];
@@ -820,7 +828,7 @@ function tween(effect, duration, session) {
 }
 const slipLines={en:'Oh no, I slipped!', my:'ဟဲ့ ဟဲ့၊ ချော်ပြီ!'};
 const slipLanguage=get('slipLanguage'), slipSpeech=get('slipSpeech');
-slipLanguage.value=new URLSearchParams(location.search).get('lang')==='my'?'my':'en';
+slipLanguage.value=villageMyanmar?'my':'en';
 slipLanguage.onchange=()=>{
   const url=new URL(location.href);
   url.searchParams.set('lang',slipLanguage.value);
@@ -983,7 +991,7 @@ async function endTurn() {
   if (battle.result==='lost') {
     gateScene='defeat';
     paint();
-    await gateDialogue(session.commander,'General…\nYou’re old now.\nSoldiers, let’s end it here.');
+    await gateDialogue(session.commander,villageText('General…\nYou’re old now.\nSoldiers, let’s end it here.','စစ်သူကြီး…\nအသက်ကြီးသွားပြီပဲ။\nတပ်သားတို့၊ ဒီမှာပဲ အဆုံးသတ်လိုက်ကြ။'));
     if (battle!==session) return;
     get('gateTalk').hidden=true;
   }
@@ -1079,7 +1087,13 @@ async function gateEnding(session) {
   gateScene='pursuit';
   paint();
   const officer=session.commander;
-  if (officer) await gateDialogue(officer,(speaker.id==='general'?'....\nGeneral, you’re still very strong.\n':'')+'Men!\nChase after '+(survivors.length===1?'him.':'them.'));
+  if (officer) {
+    const address = speaker.id==='general' ? villageText('....\nGeneral, you’re still very strong.\n','စစ်သူကြီး၊ သန်မာတုန်းပါလား။\n') : '';
+    const pursuit = survivors.length===1
+      ? villageText('Men!\nChase after him.','တပ်သားတို့၊\nသူ့နောက်ကို လိုက်ကြ။')
+      : villageText('Men!\nChase after them.','တပ်သားတို့၊\nသူတို့နောက်ကို လိုက်ကြ။');
+    await gateDialogue(officer,address+pursuit);
+  }
   if (battle!==session) return;
   gateScene='';
   get('gateTalk').hidden=true;
@@ -1090,6 +1104,7 @@ function start(withOpening = false) {
   advanceDialogue?.(true); advanceDialogue=null; gateScene='';
   get('gateTalk').hidden=true;
   battle=new VillageBattle();busy=true;visual=null;selected=battle.family[0];inspected=selected;
+  if (villageMyanmar) selected.name='စစ်သူကြီးဟောင်း မင်းစည်သူ';
   cursor={x:selected.x,y:selected.y};mode='idle';keyboard=false;
   const roster=get('roster');roster.replaceChildren();
   for(const unit of battle.units) {
@@ -1117,7 +1132,7 @@ get('beginVillage').onclick=async ()=>{
   get('missionBriefing').close();
   const [general,tint,pyae]=session.family;
   for(const [unit,line] of [
-    [general,'Sons, we must break through them quickly.'],
+    [general,villageText('Sons, we must break through them quickly.','သားတို့၊ သူတို့ကို မြန်မြန် ဖောက်ထွက်ကြရမယ်။')],
     [tint,'Yes, we can’t let them surround us.'],
     [pyae,'Sure! Lead the way, Father!'],
     [session.commander,'Surround them!\nDo not let them escape!']
