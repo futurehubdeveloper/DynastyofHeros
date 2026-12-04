@@ -522,6 +522,10 @@ function advanceDialogue(){
  byId('endingNext').focus({preventScroll:true});
 }
 function showPalaceResult(){
+ if(ending.win){
+  location.assign('village-escape.html?from=palace&lang='+(palaceLocale?.myanmar?'my':'en'));
+  return;
+ }
  state='over';
  byId('gameOver').hidden=false;
  byId('palaceWinChoices').hidden=!ending.win;
