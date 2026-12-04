@@ -78,3 +78,10 @@ html:lang(my) #frame .menu {width:max-content}
   html:lang(my) #storyTalk {max-width:60%}
   html:lang(my) #storyPage {left:10%;width:80%}
 }
+
+#storyPage .prologue-credit-window{position:relative;width:100%;flex:1;min-height:0;overflow:hidden;margin-top:.6em}
+.prologue-credit-window>div{position:absolute;inset:0 0 auto}
+.prologue-credit-window p{margin:0;font:clamp(13px,1.65cqw,31px)/1.4 Georgia,serif;text-wrap:pretty}
+.prologue-credit-window p+p{margin-top:1.8em}
+html:lang(my) .prologue-credit-window p{font:clamp(12px,1.5cqw,28px)/1.8 "Myanmar Text","Noto Sans Myanmar",sans-serif}
+#storyPage .narrated-offscreen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

@@ -93,6 +93,30 @@
   const sounds=typeof PalaceRoomSound==='undefined' ? null : PalaceRoomSound(stage);
   const motion = typeof PalaceMotion !== 'undefined' ? PalaceMotion : null;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let creditWindow, creditRoll, creditMotion;
+  function scrollPrologue(duration) {
+    if(reduced.matches)return;
+    if(!creditWindow){
+      creditWindow=document.createElement('div');
+      creditWindow.className='prologue-credit-window';
+      creditRoll=document.createElement('div');
+      scenes[0].lines.forEach(line=>{
+        const paragraph=document.createElement('p');
+        paragraph.textContent=palaceText(line.text);
+        creditRoll.append(paragraph);
+      });
+      creditWindow.append(creditRoll);
+      el('storyPage').append(creditWindow);
+      el('storyPassage').classList.add('narrated-offscreen');
+    }
+    creditMotion?.cancel();
+    const h=creditWindow.clientHeight, first=creditRoll.firstElementChild.offsetHeight;
+    const middle=(h-first)/2-first*.55;
+    const y0=lineIndex===0?h*.80:middle;
+    const y1=lineIndex===0?middle:-creditRoll.lastElementChild.offsetTop-creditRoll.lastElementChild.offsetHeight*.30;
+    creditMotion=creditRoll.animate([{transform:'translateY('+y0+'px)'},{transform:'translateY('+y1+'px)'}],{duration,fill:'both'});
+    if(paused||document.hidden)creditMotion.pause();
+  }
   let animationFrame = 0, previousFrame = null, sceneTime = 0, beatTime = 0, manualMotion = false;
   // Keep the next room ready while the player reads this one.
   const preload = url => { const image = new Image(); image.src = url; };
@@ -379,7 +403,11 @@
       : Math.max(who ? 3600 : 4800, 1600 + words * 365);
     if (line.cue==='follow' || line.cue==='outside') remaining=Math.max(450,travelTime+250);
     else if (who?.journey) remaining+=travelTime;
-    if(prologue) narration?.start(lineIndex,line.text,paused || document.hidden);
+    if(prologue){
+      narration?.start(lineIndex,line.text,paused || document.hidden);
+      const spoken=palaceLocale?.myanmar?[10680,12550]:[8780,10540];
+      scrollPrologue(narration?.active?spoken[lineIndex]:remaining);
+    }else{creditMotion?.cancel();creditMotion=null;}
     refreshAnimation();
     schedule();
   }
@@ -419,6 +447,7 @@
   let openingStarted = false;
   function visibility() {
     if (!openingStarted) return;
+    if(creditMotion)(paused||document.hidden)?creditMotion.pause():creditMotion.play();
     narration?.hold(document.hidden || paused);
     if (document.hidden) { holdTimer(); sounds?.stop(); }
     else schedule();
@@ -428,12 +457,14 @@
     if (openingStarted && event.key === 'Escape' && !event.repeat) {
       event.preventDefault();
       event.stopPropagation();
-      enterMission();
+      if(sceneIndex===0){lineIndex=scenes[0].lines.length-1;advance();}
+      else enterMission();
     }
   }
 
   pause.addEventListener('click', () => {
     paused = !paused;
+    if(creditMotion)(paused||document.hidden)?creditMotion.pause():creditMotion.play();
     narration?.hold(paused || document.hidden);
     manualMotion=false;
     pause.textContent = palaceText(paused ? 'Resume' : 'Pause');
