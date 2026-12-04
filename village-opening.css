@@ -32,3 +32,76 @@
 .opening-stage {background-size:100% 100%}
 .opening-exit {position:absolute;right:2%;top:4%;color:#fff1d2;background:#211c20ec;border:1px solid #ad8954;border-radius:4px;padding:.45em .65em;text-decoration:none;font:600 clamp(.72rem,1.15vw,1rem)/1.25 system-ui,"Myanmar Text",sans-serif}
 .opening-exit:hover,.opening-exit:focus-visible {background:#49382a}
+
+#villageArrival {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  color: #fff3dc;
+  background: #152e2c;
+}
+#villageArrival::backdrop { background: #152e2c; }
+#villageArrival[open]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0e2528db, #162a2b94 41%, transparent 72%),
+    url('assets/game/village/mountain-path-4k.webp') center / cover no-repeat;
+}
+.arrival-window {
+  position: absolute;
+  left: max(6vw, env(safe-area-inset-left));
+  top: 13%;
+  bottom: 15%;
+  width: min(43%, 64ch);
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, black 6%, black 94%, transparent);
+}
+.arrival-roll {
+  padding: 17vh 0 0;
+  font: 400 clamp(1.05rem, 1.6vw, 2.3rem)/1.65 Georgia, "Myanmar Text", "Noto Serif Myanmar", serif;
+  text-shadow: 0 1px 6px #0b222b;
+}
+#villageArrival h2 {
+  margin: 0 0 1em;
+  color: #ffe0a6;
+  font: 500 clamp(1.75rem, 3vw, 4rem)/1.25 Georgia, "Myanmar Text", "Noto Serif Myanmar", serif;
+}
+#villageArrival p { margin: 0 0 1.4em; }
+#villageArrival:lang(my) .arrival-roll { line-height: 1.9; overflow-wrap: anywhere; }
+#arrivalSkip {
+  position: absolute;
+  right: max(4vw, env(safe-area-inset-right));
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: .55rem 1rem;
+  color: #fff2d7;
+  background: #142321e8;
+  border: 1px solid #d5bd8a;
+  border-radius: .35rem;
+}
+#arrivalSkip kbd { margin-left: .6em; color: #edd09a; }
+@media (pointer: coarse) { #arrivalSkip kbd { display: none; } }
+@media (orientation: portrait) {
+  #villageArrival[open]::before {
+    height: auto;
+    bottom: auto;
+    aspect-ratio: 16/9;
+    background: linear-gradient(0deg, #152e2c, transparent 20%),
+      url('assets/game/village/mountain-path-4k.webp') center / cover no-repeat;
+  }
+  .arrival-window { top: 53vw; width: auto; right: 7vw; bottom: 15%; }
+  .arrival-roll { padding-top: 4vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrival-window { overflow: auto; mask-image: none; }
+  .arrival-roll { padding-top: .5rem; }
+}

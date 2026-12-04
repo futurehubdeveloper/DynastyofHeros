@@ -1100,7 +1100,9 @@ function start(withOpening = false) {
   }
   showStatus('The level-60 commander holds the entrance. Escape with any one relative or defeat all six enemies.');
   display();
-  if(withOpening === true) playVillageOpening();
+  if(withOpening === true && new URLSearchParams(location.search).get('from') === 'palace') {
+    playVillageArrival(playVillageOpening);
+  } else if(withOpening === true) playVillageOpening();
   else if(!get('missionBriefing').open) get('missionBriefing').showModal();
 }
 function playVillageOpening() {

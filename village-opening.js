@@ -464,5 +464,7 @@ const VillageOpening = (() => {
       select(0);frame=requestAnimationFrame(step);
     });
   }
+  // Prepare the bridge while the preceding credits are on screen.
+  if (new URLSearchParams(location.search).get('from') === 'palace') load();
   return {play};
 })();

@@ -4,12 +4,13 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#1b1817"><title>Escape from the Village · Dynasty of Heroes Tactics</title>
   <link rel="stylesheet" href="village-escape.css?v=return-to-game">
-  <link rel="stylesheet" href="village-opening.css?v=return-to-game">
+  <link rel="stylesheet" href="village-opening.css?v=mountain-arrival">
   <script defer src="palace-walker.js?v=kan-bag-pickup-20261203"></script>
   <script defer src="palace-models.js?v=original-mesh-restored-20261203" data-cast="wood-work-general,wood-work-tint,wood-work-pyae,wood-general,wood-tint,wood-pyae,maya,mother,kan,patrol,trail-guard,trail-fright,trail-kan-kneel,trail-kan-pack"></script>
   <script defer src="palace-motion.js?v=bridge-soft-steps-20261203"></script>
-  <script defer src="village-opening.js?v=safe-gait-original-mesh-20261203"></script>
-  <script defer src="village-battle.js?v=first-escape"></script><script defer src="village-escape.js?v=first-escape"></script>
+  <script defer src="village-opening.js?v=mountain-arrival"></script>
+  <script defer src="village-arrival.js?v=mountain-arrival"></script>
+  <script defer src="village-battle.js?v=first-escape"></script><script defer src="village-escape.js?v=mountain-arrival"></script>
 <link rel="stylesheet" href="game-splash.css"><script src="game-splash.js"></script></head>
 <body>
 <main class="mission">
@@ -44,6 +45,15 @@
     <div class="outcome" id="outcome" hidden><div><small>Escape from the Village</small><h2 id="resultTitle"></h2><p id="resultBody"></p><button id="replay">Play again</button><a href="game.html">Game page</a></div></div>
   </div>
   <div class="battle-footer"><div class="status"><small>Battle log</small><p id="message" aria-live="polite"></p></div><div class="roster" id="roster" aria-label="Inspect units"></div><button id="endTurn">End turn</button></div>
+  <dialog id="villageArrival" aria-labelledby="arrivalTitle">
+    <div class="arrival-window">
+      <div class="arrival-roll">
+        <h2 id="arrivalTitle">Escape from the Village</h2>
+        <div id="arrivalNarration"></div>
+      </div>
+    </div>
+    <button id="arrivalSkip" type="button">Skip to cutscene <kbd>Esc</kbd></button>
+  </dialog>
   <dialog id="villageOpening" aria-labelledby="openingTitle">
     <div class="opening-frame">
       <div class="opening-stage">
