@@ -23,8 +23,8 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
 .map-scroll { overflow: auto; padding: .4rem; }
 #battlefield {
   display: grid;
-  grid-template-columns: repeat(16, minmax(2.5rem, 1fr));
-  width: max(100%, 43rem);
+  grid-template-columns: repeat(18, minmax(2.4rem, 1fr));
+  width: max(100%, 45rem);
   gap: 1px;
   isolation: isolate;
   background: #8b804a url('assets/game/bear-revenge/forest-clearing.webp') center / 100% 100% no-repeat;
