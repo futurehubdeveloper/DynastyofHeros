@@ -5,7 +5,7 @@
   color: #fff0cd;
 }
 body { margin: 0; }
-main { max-width: 68rem; margin: auto; padding: 1rem; }
+main { max-width: 74rem; margin: auto; padding: 1rem; }
 h1 { font-family: Georgia, serif; margin-bottom: .25em; }
 a { color: #f7d387; }
 button {
@@ -23,8 +23,8 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
 .map-scroll { overflow: auto; padding: .4rem; }
 #battlefield {
   display: grid;
-  grid-template-columns: repeat(14, minmax(2.5rem, 1fr));
-  width: max(100%, 40rem);
+  grid-template-columns: repeat(16, minmax(2.5rem, 1fr));
+  width: max(100%, 43rem);
   gap: 1px;
   isolation: isolate;
   background: #8b804a url('assets/game/bear-revenge/forest-clearing.webp') center / 100% 100% no-repeat;

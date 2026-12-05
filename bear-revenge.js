@@ -1,11 +1,11 @@
 (() => {
-  const width = 14;
-  const height = 8;
-  const trees = new Set(['0,0', '1,0', '4,0', '4,1', '7,1', '9,0', '12,0', '13,0']);
-  const rocks = new Set(['4,6', '10,6']);
+  const width = 16;
+  const height = 9;
+  const trees = new Set(['0,0', '1,0', '4,0', '4,1', '7,1', '9,0', '14,0', '15,0']);
+  const rocks = new Set(['4,7', '12,7']);
   const stream = new Set(Array.from({ length: width }, (_, x) => squareKey(x, height - 1)));
-  const banks = new Set([0, 1, 5, 6, 7, 8, 13].map(x => squareKey(x, height - 2)));
-  const puddles = new Set(['2,6', '5,5', '8,5', '12,6']);
+  const banks = new Set([0, 1, 5, 6, 8, 9, 15].map(x => squareKey(x, height - 2)));
+  const puddles = new Set(['2,7', '5,6', '9,6', '14,7']);
   const blocked = new Set([...trees, ...rocks, ...stream, ...banks]);
   const support = {
     valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
@@ -56,9 +56,9 @@
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
-      makeUnit('bro', 'Brother Bear', 15, 'Epic', 10, 3, '🐻', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
-      makeUnit('ms', 'Ms Bear', 12, 'Elite', 11, 4, '🐻', ['slap'], animalStats, true),
-      ...[[9, 1], [12, 2], [9, 5], [11, 6]].map(([x, y], index) =>
+      makeUnit('bro', 'Brother Bear', 15, 'Epic', 12, 3, '🐻', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
+      makeUnit('ms', 'Ms Bear', 12, 'Elite', 13, 4, '🐻', ['slap'], animalStats, true),
+      ...[[11, 1], [14, 2], [11, 5], [13, 6]].map(([x, y], index) =>
         makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 11 + index % 2, 'Elite', x, y, '🦌', ['madRush'], animalStats, true)),
     ];
     selected = units.find(unit => unit.id === 'than');
