@@ -32,7 +32,7 @@
   const briefing = get('briefing');
   const talk = get('battle-talk');
   const conversations = {
-    opening: [['bro', 'You! Remember me?']],
+    opening: [['bro', 'Fatty, I found you!!!']],
     victory: [['than', 'Haha, let’s escape!']],
     defeat: [['bro', 'Fatty, you will pay for it now!'], ['than', 'Mama…']],
   };
@@ -75,7 +75,7 @@
     intro = true;
     result = '';
     dialogueStep = 0;
-    status = 'Brother Bear rises and points at Nga Than. “You! Remember me?” Nga Than recoils.';
+    status = 'Brother Bear rises and points at Nga Than. “Fatty, I found you!!!” Nga Than recoils.';
     openBriefing('mission');
     render();
   }
