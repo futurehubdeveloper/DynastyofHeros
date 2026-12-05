@@ -10,6 +10,11 @@
       const approach = (unit.x - target.x) * target.heading[0] + (unit.y - target.y) * target.heading[1];
       return approach < 0 ? 2 : approach === 0 ? 1.5 : 1;
     } },
+    heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
+    shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
+    bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
+    slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
+    madRush: { name: 'Mad Rush', range: () => 3, power: () => 1.25 },
     power: { name: 'Power Shot', range: () => 10, power: (unit, target) => distance(unit, target) <= 5 ? 2 : 1.5 },
   };
   const get = id => document.getElementById(id);
@@ -17,24 +22,28 @@
   const tiles = [];
   let units, selected, action, turn, intro, result, status;
 
-  function makeUnit(id, name, level, rank, weapon, x, y, art, techniques = [], enemy = false) {
-    return Object.assign(villageUnit(id, name, id, level, rank, weapon, x, y), {
-      art, techniques, enemy, heading: [enemy ? -1 : 1, 0],
-    });
+  const standardStats = [10, 10, 5, 5];
+  const animalStats = [10, 10, 10, 10];
+
+  function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
+    const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
+    return { id, name, level, rank, x, y, art, techniques, enemy, hp, mp, maxHp: hp, maxMp: mp,
+      str: attack, get def() { return this.defending ? Math.round(defense * 1.3) : defense; },
+      heading: [enemy ? -1 : 1, 0], dazeTurns: 0, moved: false, acted: false, defending: false };
   }
 
   function setup() {
     units = [
-      makeUnit('kan', 'Nga Kan', 24, 'Epic', 'Sword', 2, 2, 'mg-kan', ['chop', 'poke']),
-      makeUnit('kyan', 'Nga Kyan', 21, 'Epic', 'Sword', 2, 4, 'mg-kyan', ['chop', 'poke']),
-      makeUnit('htoo', 'Nga Htoo', 24, 'Epic', 'Short sword', 1, 1, 'nga-htoo', ['stab']),
-      makeUnit('nyo', 'Nga Nyo', 23, 'Epic', 'Bow', 0, 4, 'nga-nyo', ['power']),
-      makeUnit('than', 'Nga Than', 24, 'Epic', 'Unarmed', 3, 3, 'nga-than'),
-      makeUnit('poe', 'Mae Poe', 24, 'Master', 'Normal attack', 1, 5, 'mae-pan'),
-      makeUnit('bro', 'Brother Bear', 28, 'Legend', 'Paws', 10, 3, '🐻', [], true),
-      makeUnit('ms', 'Ms Bear', 23, 'Epic', 'Paws', 11, 4, '🐻', [], true),
+      makeUnit('kan', 'Nga Kan', 10, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke']),
+      makeUnit('kyan', 'Nga Kyan', 10, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke']),
+      makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab'], [10, 10, 6, 4]),
+      makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
+      makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 5, 5]),
+      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', [], [6, 15, 3, 4]),
+      makeUnit('bro', 'Brother Bear', 15, 'Epic', 10, 3, '🐻', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
+      makeUnit('ms', 'Ms Bear', 12, 'Elite', 11, 4, '🐻', ['slap'], animalStats, true),
       ...[[9, 1], [12, 2], [9, 5], [11, 6]].map(([x, y], index) =>
-        makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 21, 'Master', 'Antlers', x, y, '🦌', [], true)),
+        makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 11 + index % 2, 'Elite', x, y, '🦌', ['madRush'], animalStats, true)),
     ];
     selected = units.find(unit => unit.id === 'than');
     action = 'move';
@@ -47,10 +56,28 @@
 
   const at = (x, y) => units.find(unit => standing(unit) && unit.x === x && unit.y === y);
   const active = enemy => units.filter(unit => unit.enemy === enemy && standing(unit));
-  const cost = (unit, key) => key === 'attack' ? 0 : skillCost(unit);
+  const clearTile = (x, y) => x >= 0 && x < width && y >= 0 && y < height &&
+    !obstacles.has(squareKey(x, y)) && !at(x, y);
+  const cost = (unit, key) => {
+    if (key === 'attack') return 0;
+    return skills[key].mana ? Math.ceil(unit.maxMp * skills[key].mana) : skillCost(unit);
+  };
   const damage = (unit, target, key) => damageAtPower(unit, target, skills[key].power(unit, target));
+
+  function rushLanding(unit, target) {
+    const dx = target.x - unit.x;
+    const dy = target.y - unit.y;
+    if (distance(unit, target) !== 3 || (dx && dy)) return null;
+    const heading = [Math.sign(dx), Math.sign(dy)];
+    const [stepX, stepY] = heading;
+    const x = unit.x + stepX * 2;
+    const y = unit.y + stepY * 2;
+    return clearTile(unit.x + stepX, unit.y + stepY) && clearTile(x, y) ? { x, y, heading } : null;
+  }
+
   const canAttack = (unit, target, key) => unit && target && unit.enemy !== target.enemy &&
-    !unit.acted && unit.mp >= cost(unit, key) && distance(unit, target) <= skills[key].range(unit);
+    !unit.acted && !unit.dazeTurns && unit.mp >= cost(unit, key) &&
+    (key === 'madRush' ? Boolean(rushLanding(unit, target)) : distance(unit, target) <= skills[key].range(unit));
 
   function steps(unit, limit) {
     const reachable = new Map();
@@ -61,7 +88,7 @@
         const x = current.x + dx;
         const y = current.y + dy;
         const key = squareKey(x, y);
-        if (x < 0 || x >= width || y < 0 || y >= height || obstacles.has(key) || at(x, y) || reachable.has(key)) continue;
+        if (!clearTile(x, y) || reachable.has(key)) continue;
         const step = { x, y, length: current.length + 1, heading: [dx, dy] };
         reachable.set(key, step);
         queue.push(step);
@@ -72,14 +99,37 @@
 
   function strike(unit, target, key) {
     const amount = damage(unit, target, key);
+    if (key === 'madRush') move(unit, rushLanding(unit, target));
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
     unit.mp -= cost(unit, key);
     unit.acted = true;
     target.hp = Math.max(0, target.hp - amount);
+    const effects = [];
+    if (standing(target) && key === 'madRush' && unit.id === 'bro') {
+      target.dazeTurns = Math.max(target.dazeTurns, 1);
+      effects.push(target.name + ' is dazed for one turn.');
+    }
+    if (standing(target) && key === 'shoulderBreak') {
+      target.dazeTurns = Math.max(target.dazeTurns, 2);
+      const x = target.x + dx;
+      const y = target.y + dy;
+      const blocker = at(x, y);
+      if (blocker && blocker.enemy === target.enemy) {
+        blocker.dazeTurns = Math.max(blocker.dazeTurns, 2);
+        effects.push('Both enemies are dazed for two turns.');
+      } else if (clearTile(x, y)) {
+        Object.assign(target, { x, y });
+        effects.push(target.name + ' is pushed back and dazed for two turns.');
+      } else {
+        effects.push(target.name + ' is dazed for two turns.');
+      }
+    }
     if (!active(target.enemy).length) result = target.enemy ? 'Victory! The animals retreat.' : 'Defeat. The forest belongs to Brother Bear.';
-    return unit.name + ' hits ' + target.name + ' for ' + amount + (target.hp ? '.' : ' and defeats them.');
+    const actionName = key === 'attack' ? ' attacks' : ' uses ' + skills[key].name + ' on';
+    return unit.name + actionName + ' ' + target.name + ' for ' + amount +
+      (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
   function move(unit, step) {
@@ -102,7 +152,7 @@
     if (unit && !unit.enemy) return select(unit);
     if (action !== 'move' && canAttack(selected, unit, action)) {
       status = strike(selected, unit, action);
-    } else if (action === 'move' && !selected.moved) {
+    } else if (action === 'move' && !selected.moved && !selected.dazeTurns) {
       const step = steps(selected, 3).get(squareKey(x, y));
       if (!step) return;
       move(selected, step);
@@ -112,19 +162,36 @@
     render();
   }
 
+  function animalAttack(enemy, allies) {
+    for (const key of [...enemy.techniques, 'attack']) {
+      const target = allies.find(ally => canAttack(enemy, ally, key));
+      if (target) return strike(enemy, target, key);
+    }
+    return '';
+  }
+
   function enemyTurn() {
     const notes = [];
+    for (const ally of active(false)) {
+      ally.dazeTurns = Math.max(0, ally.dazeTurns - 1);
+    }
     for (const enemy of active(true)) {
       if (result) break;
+      if (enemy.dazeTurns) {
+        enemy.dazeTurns--;
+        notes.push(enemy.name + ' loses its turn to daze.');
+        continue;
+      }
       enemy.acted = false;
       const allies = active(false);
-      const nearest = tile => allies.reduce((best, ally) => Math.min(best, distance(tile, ally)), Infinity);
-      if (nearest(enemy) > 1) {
+      let attack = animalAttack(enemy, allies);
+      if (!attack) {
+        const nearest = tile => allies.reduce((best, ally) => Math.min(best, distance(tile, ally)), Infinity);
         const step = [...steps(enemy, enemy.id === 'bro' ? 3 : 2).values()].sort((a, b) => nearest(a) - nearest(b))[0];
         if (step && nearest(step) < nearest(enemy)) move(enemy, step);
+        attack = animalAttack(enemy, allies);
       }
-      const target = allies.find(ally => canAttack(enemy, ally, 'attack'));
-      if (target) notes.push(strike(enemy, target, 'attack'));
+      if (attack) notes.push(attack);
     }
     turn++;
     for (const ally of active(false)) {
@@ -201,7 +268,7 @@
 
   function render() {
     const playable = !intro && !result;
-    const available = playable && action === 'move' && !selected.moved ? steps(selected, 3) : new Map();
+    const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, 3) : new Map();
     for (const { tile, x, y } of tiles) {
       const unit = at(x, y);
       const rock = obstacles.has(squareKey(x, y));
@@ -212,7 +279,7 @@
       tile.classList.toggle('rock', rock);
       tile.classList.toggle('selected', Boolean(unit && unit === selected));
       tile.classList.toggle('boss', unit?.id === 'bro');
-      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') : rock ? 'Blocked terrain' : 'Square ' + (x + 1) + ', ' + (y + 1);
+      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') : rock ? 'Blocked terrain' : 'Square ' + (x + 1) + ', ' + (y + 1);
       tile.setAttribute('aria-label', tile.title);
       tile.tabIndex = target || movable || (playable && unit && !unit.enemy) ? 0 : -1;
       paintTile(tile, unit);
@@ -222,23 +289,23 @@
     get('end-turn').hidden = !playable;
     get('restart').hidden = !result;
     get('roster').replaceChildren(...active(false).map(unit =>
-      button(unit.name + (unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
+      button(unit.name + (unit.dazeTurns ? ' · Dazed' : unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
     get('unit-stats').textContent = selected ? selected.name + ' · ' + selected.rank + ' Lv. ' + selected.level +
       ' · HP ' + selected.hp + '/' + selected.maxHp + ' · MP ' + selected.mp + '/' + selected.maxMp +
-      ' · ATK ' + selected.str + ' · DEF ' + selected.def : '';
+      ' · ATK ' + selected.str + ' · DEF ' + selected.def + (selected.dazeTurns ? ' · Dazed' : '') : '';
     const actions = get('actions');
     actions.replaceChildren();
     if (!playable) return;
-    actions.append(button('Move', () => { action = 'move'; render(); }, selected.moved, action === 'move'));
+    actions.append(button('Move', () => { action = 'move'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
     for (const key of ['attack', ...selected.techniques]) {
       const label = skills[key].name + ' · ' + skills[key].range(selected) + ' tile range' + (cost(selected, key) ? ' · ' + cost(selected, key) + ' MP' : '');
-      actions.append(button(label, () => { action = key; render(); }, selected.acted || selected.mp < cost(selected, key), action === key));
+      actions.append(button(label, () => { action = key; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
     }
     actions.append(button('Defend', () => {
       selected.defending = selected.acted = true;
       status = selected.name + ' takes a defensive stance.';
       render();
-    }, selected.acted));
+    }, selected.acted || Boolean(selected.dazeTurns)));
   }
 
   for (let y = 0; y < height; y++) {
