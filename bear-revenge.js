@@ -2,6 +2,11 @@
   const width = 14;
   const height = 8;
   const obstacles = new Set(['4,0', '4,1', '4,6', '7,1', '7,6', '9,0', '9,7', '10,6']);
+  const support = {
+    valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
+    brave: { name: 'Brave', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
+    patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
+  };
   const skills = {
     attack: { name: 'Attack', range: unit => unit.id === 'nyo' ? 8 : 1, power: () => 1 },
     chop: { name: 'Dhar Khote · Big Chop', range: () => 1, power: () => 2 },
@@ -28,18 +33,24 @@
   function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
     return { id, name, level, rank, x, y, art, techniques, enemy, hp, mp, maxHp: hp, maxMp: mp,
-      str: attack, get def() { return this.defending ? Math.round(defense * 1.3) : defense; },
+      buffs: { valor: 0, brave: 0 },
+      get str() { return Math.round(attack * (this.buffs.valor > turn ? 1.1 : 1)); },
+      get def() {
+        const valor = this.buffs.valor > turn ? 1.1 : 1;
+        const brave = this.buffs.brave > turn ? 1.5 : 1;
+        return Math.round(defense * valor * brave * (this.defending ? 1.3 : 1));
+      },
       heading: [enemy ? -1 : 1, 0], dazeTurns: 0, moved: false, acted: false, defending: false };
   }
 
   function setup() {
     units = [
-      makeUnit('kan', 'Nga Kan', 10, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke']),
-      makeUnit('kyan', 'Nga Kyan', 10, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke']),
+      makeUnit('kan', 'Nga Kan', 10, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
+      makeUnit('kyan', 'Nga Kyan', 10, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 7, 7]),
-      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', [], [6, 15, 3, 4]),
+      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 10, 3, '🐻', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
       makeUnit('ms', 'Ms Bear', 12, 'Elite', 11, 4, '🐻', ['slap'], animalStats, true),
       ...[[9, 1], [12, 2], [9, 5], [11, 6]].map(([x, y], index) =>
@@ -63,6 +74,35 @@
     return skills[key].mana ? Math.ceil(unit.maxMp * skills[key].mana) : skillCost(unit);
   };
   const damage = (unit, target, key) => damageAtPower(unit, target, skills[key].power(unit, target));
+
+  function canSupport(unit, key) {
+    return !unit.acted && !unit.dazeTurns && unit.mp >= (support[key].mana || 0) &&
+      (!support[key].duration || unit.buffs[key] <= turn);
+  }
+
+  function canPatch(unit, target) {
+    return unit && target && target !== unit && !target.enemy && target.hp < target.maxHp &&
+      distance(unit, target) <= support.patch.range && canSupport(unit, 'patch');
+  }
+
+  function rally(unit, key) {
+    if (!canSupport(unit, key)) return;
+    const skill = support[key];
+    active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
+    unit.acted = true;
+    status = unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for five turns.';
+    render();
+  }
+
+  function patch(unit, target) {
+    const amount = Math.min(target.maxHp - target.hp, support.patch.healing);
+    target.hp += amount;
+    unit.mp -= support.patch.mana;
+    unit.acted = true;
+    action = 'move';
+    status = unit.name + ' patches ' + target.name + ' and restores ' + amount + ' HP.';
+    render();
+  }
 
   function rushLanding(unit, target) {
     const dx = target.x - unit.x;
@@ -98,7 +138,8 @@
   }
 
   function strike(unit, target, key) {
-    const amount = damage(unit, target, key);
+    const critical = unit.buffs.brave > turn && Math.random() < .5;
+    const amount = damage(unit, target, key) * (critical ? 2 : 1);
     if (key === 'madRush') move(unit, rushLanding(unit, target));
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
@@ -129,7 +170,7 @@
     if (!active(target.enemy).length) result = target.enemy ? 'Victory! The animals retreat.' : 'Defeat. The forest belongs to Brother Bear.';
     const actionName = key === 'attack' ? ' attacks' : ' uses ' + skills[key].name + ' on';
     return unit.name + actionName + ' ' + target.name + ' for ' + amount +
-      (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
+      (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
   function move(unit, step) {
@@ -149,8 +190,9 @@
   function clickTile(x, y) {
     if (intro || result) return;
     const unit = at(x, y);
+    if (action === 'patch' && canPatch(selected, unit)) return patch(selected, unit);
     if (unit && !unit.enemy) return select(unit);
-    if (action !== 'move' && canAttack(selected, unit, action)) {
+    if (skills[action] && canAttack(selected, unit, action)) {
       status = strike(selected, unit, action);
     } else if (action === 'move' && !selected.moved && !selected.dazeTurns) {
       const step = steps(selected, 3).get(squareKey(x, y));
@@ -272,14 +314,15 @@
     for (const { tile, x, y } of tiles) {
       const unit = at(x, y);
       const rock = obstacles.has(squareKey(x, y));
-      const target = playable && action !== 'move' && canAttack(selected, unit, action);
+      const healTarget = playable && action === 'patch' && canPatch(selected, unit);
+      const target = playable && skills[action] && canAttack(selected, unit, action);
       const movable = available.has(squareKey(x, y));
-      tile.classList.toggle('move', movable);
+      tile.classList.toggle('move', movable || healTarget);
       tile.classList.toggle('target', target);
       tile.classList.toggle('rock', rock);
       tile.classList.toggle('selected', Boolean(unit && unit === selected));
       tile.classList.toggle('boss', unit?.id === 'bro');
-      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') : rock ? 'Blocked terrain' : 'Square ' + (x + 1) + ', ' + (y + 1);
+      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') : rock ? 'Blocked terrain' : 'Square ' + (x + 1) + ', ' + (y + 1);
       tile.setAttribute('aria-label', tile.title);
       tile.tabIndex = target || movable || (playable && unit && !unit.enemy) ? 0 : -1;
       paintTile(tile, unit);
@@ -290,14 +333,35 @@
     get('restart').hidden = !result;
     get('roster').replaceChildren(...active(false).map(unit =>
       button(unit.name + (unit.dazeTurns ? ' · Dazed' : unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
+    const buffs = selected ? Object.entries(selected.buffs)
+      .filter(([, expiry]) => expiry > turn)
+      .map(([key, expiry]) => ' · ' + support[key].name + ' (' + (expiry - turn) + ' turns)')
+      .join('') : '';
     get('unit-stats').textContent = selected ? selected.name + ' · ' + selected.rank + ' Lv. ' + selected.level +
       ' · HP ' + selected.hp + '/' + selected.maxHp + ' · MP ' + selected.mp + '/' + selected.maxMp +
-      ' · ATK ' + selected.str + ' · DEF ' + selected.def + (selected.dazeTurns ? ' · Dazed' : '') : '';
+      ' · ATK ' + selected.str + ' · DEF ' + selected.def + buffs + (selected.dazeTurns ? ' · Dazed' : '') : '';
     const actions = get('actions');
     actions.replaceChildren();
     if (!playable) return;
     actions.append(button('Move', () => { action = 'move'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
     for (const key of ['attack', ...selected.techniques]) {
+      const skill = support[key];
+      if (skill) {
+        const disabled = !canSupport(selected, key);
+        if (key === 'patch') {
+          actions.append(button('Patch · 150 HP · 5 tile range · 75 MP', () => {
+            action = key;
+            status = 'Select an injured teammate within five squares.';
+            render();
+          }, disabled || !active(false).some(ally => canPatch(selected, ally)), action === key));
+        } else {
+          const remaining = Math.max(0, selected.buffs[key] - turn);
+          const label = skill.name + ' · ' + skill.bonus + ' · ' +
+            (remaining ? 'ready in ' + remaining + ' turns' : '5 turns');
+          actions.append(button(label, () => rally(selected, key), disabled));
+        }
+        continue;
+      }
       const label = skills[key].name + ' · ' + skills[key].range(selected) + ' tile range' + (cost(selected, key) ? ' · ' + cost(selected, key) + ' MP' : '');
       actions.append(button(label, () => { action = key; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
     }
