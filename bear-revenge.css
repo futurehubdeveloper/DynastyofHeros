@@ -1,0 +1,65 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #151d17;
+  color: #fff0cd;
+}
+body { margin: 0; }
+main { max-width: 68rem; margin: auto; padding: 1rem; }
+h1 { font-family: Georgia, serif; margin-bottom: .25em; }
+a { color: #f7d387; }
+button {
+  background: #23342a;
+  color: inherit;
+  border: 1px solid #a89769;
+  border-radius: .25rem;
+  padding: .45rem .65rem;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+button[aria-pressed="true"] { background: #735419; }
+nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65rem; }
+.map-scroll { overflow: auto; padding: .4rem; }
+#battlefield {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(2.5rem, 1fr));
+  width: max(100%, 40rem);
+  gap: 1px;
+  isolation: isolate;
+  background: radial-gradient(ellipse at center, #9f8752, #4e692d 58%, #253c23);
+}
+.tile {
+  aspect-ratio: 1.25;
+  padding: 0;
+  border: 1px solid #23372155;
+  border-radius: 0;
+  background: #24341720;
+  position: relative;
+}
+.tile.move { box-shadow: inset 0 0 0 2px #96d4ac; }
+.tile.target { box-shadow: inset 0 0 0 2px #f99873; }
+.tile.selected { box-shadow: inset 0 0 0 2px #ffda79; }
+.tile.rock { background: #24351ec0; }
+.tile img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
+.animal { font-size: clamp(1.25rem, 3vw, 2rem); display: inline-block; position: relative; line-height: 1; }
+.boss .animal { font-size: clamp(1.55rem, 4vw, 2.7rem); }
+.bear-body {
+  position: absolute;
+  z-index: -1;
+  left: 15%;
+  right: 15%;
+  top: 60%;
+  bottom: -32%;
+  border-radius: 45%;
+  background: #80512f;
+  box-shadow: inset 0 -4px #4b321c;
+}
+.heart { position: absolute; top: 74%; left: 50%; transform: translateX(-50%); color: #ffb9a0; font-size: .65rem; }
+.heading { position: absolute; right: 4%; top: 0; font-size: .7rem; }
+.reaction { position: absolute; right: 6%; top: 0; color: #ffe77e; font-weight: 900; text-shadow: 0 1px 4px #000; }
+.challenge { animation: rise .55s ease-out both; }
+.gesture { position: absolute; right: 65%; top: 36%; font-size: .9rem; }
+.tile meter { position: absolute; bottom: 1px; left: 10%; width: 80%; height: .35rem; pointer-events: none; }
+@keyframes rise { from { transform: translateY(20%) scale(.8); } to { transform: translateY(-8%) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .challenge { animation: none; } }

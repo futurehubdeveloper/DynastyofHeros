@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
+  <link rel="stylesheet" href="bear-revenge.css">
+  <script defer src="village-battle.js"></script>
+  <script defer src="bear-revenge.js"></script>
+</head>
+<body>
+  <main>
+    <a href="game.html">← Missions</a>
+    <h1>The Revenge of Brother Bear</h1>
+    <p>Defeat all six animals in the forest clearing.</p>
+    <p id="battle-status" role="status"></p>
+    <div class="map-scroll"><div id="battlefield" aria-label="Forest clearing battlefield"></div></div>
+    <nav id="roster" aria-label="Select an ally"></nav>
+    <p id="unit-stats"></p>
+    <div id="actions" aria-label="Battle actions"></div>
+    <button id="start" type="button">Start battle</button>
+    <button id="end-turn" type="button" hidden>End turn</button>
+    <button id="restart" type="button" hidden>Play again</button>
+  </main>
+</body>
+</html>
