@@ -393,8 +393,8 @@
         rock: 'Rock · blocked',
         ground: 'Square ' + (x + 1) + ', ' + (y + 1),
       }[terrain];
-      const healTarget = playable && action === 'patch' && canPatch(selected, unit);
-      const target = playable && skills[action] && canAttack(selected, unit, action);
+      const healTarget = Boolean(playable && action === 'patch' && canPatch(selected, unit));
+      const target = Boolean(playable && skills[action] && canAttack(selected, unit, action));
       const movable = available.has(squareKey(x, y));
       tile.classList.toggle('move', movable || healTarget);
       tile.classList.toggle('target', target);
