@@ -56,10 +56,10 @@
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
-      makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, '🐻', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
-      makeUnit('ms', 'Ms Bear', 12, 'Elite', 15, 4, '🐻', ['slap'], animalStats, true),
+      makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
+      makeUnit('ms', 'Ms Bear', 12, 'Elite', 15, 4, 'ms-bear', ['slap'], animalStats, true),
       ...[[13, 1], [16, 2], [13, 5], [15, 6]].map(([x, y], index) =>
-        makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 11 + index % 2, 'Elite', x, y, '🦌', ['madRush'], animalStats, true)),
+        makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 11 + index % 2, 'Elite', x, y, 'sambar-' + (index + 1), ['madRush'], animalStats, true)),
     ];
     selected = units.find(unit => unit.id === 'than');
     action = 'move';
@@ -277,47 +277,31 @@
 
   function paintTile(tile, unit) {
     tile.replaceChildren();
+    tile.classList.remove('occupied');
     if (!unit) return;
-    if (unit.enemy) {
-      const figure = document.createElement('span');
-      figure.className = 'animal' + (intro && unit.id === 'bro' ? ' challenge' : '');
-      figure.textContent = unit.art;
-      if (unit.id === 'bro' || unit.id === 'ms') {
-        const body = document.createElement('span');
-        body.className = 'bear-body';
-        figure.append(body);
-      }
-      tile.append(figure);
-      if (unit.id === 'bro') {
-        const heart = document.createElement('span');
-        heart.className = 'heart';
-        heart.textContent = '♥';
-        figure.append(heart);
-        if (intro) {
-          const gesture = document.createElement('span');
-          gesture.className = 'gesture';
-          gesture.textContent = '👈';
-          tile.append(gesture);
-        }
-      }
-      if (!intro) {
-        const heading = document.createElement('span');
-        heading.className = 'heading';
-        const [dx, dy] = unit.heading;
-        heading.textContent = dx < 0 ? '←' : dx > 0 ? '→' : dy < 0 ? '↑' : '↓';
-        tile.append(heading);
-      }
-    } else {
-      const portrait = document.createElement('img');
-      portrait.src = 'assets/fullbody/' + unit.art + '.webp';
-      portrait.alt = '';
-      tile.append(portrait);
-      if (intro) {
-        const reaction = document.createElement('span');
-        reaction.className = 'reaction';
-        reaction.textContent = unit.id === 'than' ? '😨' : '!';
-        tile.append(reaction);
-      }
+    const sprite = document.createElement('img');
+    sprite.className = intro && unit.id === 'bro' ? 'unit-sprite challenge' : 'unit-sprite';
+    let art = unit.art;
+    if (unit.id === 'than' && intro) art = 'nga-than-startled';
+    if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
+    sprite.src = 'assets/game/bear-revenge/' + art + '.webp';
+    sprite.alt = '';
+    sprite.draggable = false;
+    tile.classList.add('occupied');
+    const [dx, dy] = unit.heading;
+    if (dx && (unit.enemy ? dx > 0 : dx < 0)) sprite.classList.add('mirrored');
+    tile.append(sprite);
+
+    if (unit.enemy && !intro) {
+      const heading = document.createElement('span');
+      heading.className = 'heading';
+      heading.textContent = dx < 0 ? '←' : dx > 0 ? '→' : dy < 0 ? '↑' : '↓';
+      tile.append(heading);
+    } else if (!unit.enemy && intro) {
+      const reaction = document.createElement('span');
+      reaction.className = 'reaction';
+      reaction.textContent = unit.id === 'than' ? '😨' : '!';
+      tile.append(reaction);
     }
     if (fallen) {
       const reaction = document.createElement('span');
@@ -363,6 +347,7 @@
       tile.dataset.terrain = terrain;
       tile.classList.toggle('selected', Boolean(unit && unit === selected));
       tile.classList.toggle('boss', unit?.id === 'bro');
+      tile.style.setProperty('--unit-layer', y + 1);
       tile.classList.toggle('fallen', Boolean(unit && unit === fallen));
       tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;
       tile.setAttribute('aria-label', tile.title);
