@@ -20,14 +20,15 @@ button:disabled { opacity: .55; cursor: default; }
 button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 button[aria-pressed="true"] { background: #735419; }
 nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65rem; }
-.map-scroll { overflow: auto; padding: .4rem; }
+.map-scroll { overflow: auto; padding: .65rem .85rem .4rem; }
 #battlefield {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: repeat(18, minmax(2.4rem, 1fr));
   width: max(100%, 45rem);
   gap: 1px;
   isolation: isolate;
-  background: #8b804a url('assets/game/bear-revenge/forest-clearing.webp') center / 100% 100% no-repeat;
+  background: #8b804a url('assets/game/bear-revenge/woodland-clearing.webp') center / 100% 100% no-repeat;
   border: 1px solid #71875a;
 }
 .tile {
@@ -41,27 +42,24 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
 .tile.move { box-shadow: inset 0 0 0 2px #96d4ac; }
 .tile.target { box-shadow: inset 0 0 0 2px #f99873; }
 .tile.selected { box-shadow: inset 0 0 0 2px #ffda79; }
-.tile[data-terrain="tree"] {
-  background:
-    radial-gradient(ellipse at 35% 36%, #577946 0 22%, transparent 24%),
-    radial-gradient(ellipse at 63% 45%, #466e3b 0 30%, transparent 32%),
-    radial-gradient(ellipse at 47% 57%, #294f32 0 45%, #1f3928 48%);
-}
-.tile[data-terrain="rock"] {
-  background: radial-gradient(ellipse at 50% 55%, #939189 0 28%, #666860 30% 43%, #314d30 46%);
-}
+.tile[data-terrain="tree"] { --terrain-art: url('assets/game/bear-revenge/forest-shrub.webp'); --terrain-span: 138%; }
+.tile[data-terrain="rock"] { --terrain-art: url('assets/game/bear-revenge/mossy-rock.webp'); --terrain-span: 112%; }
+.tile[data-terrain="bank"] { --terrain-art: url('assets/game/bear-revenge/bank-reeds.webp'); --terrain-span: 118%; }
 .tile[data-terrain="stream"] { border-color: transparent; }
-.tile[data-terrain="bank"] {
-  background:
-    radial-gradient(ellipse at 36% 77%, #6b792fc9 0 9%, transparent 19%),
-    radial-gradient(ellipse at 64% 86%, #4e622ecd 0 11%, transparent 25%),
-    radial-gradient(ellipse at 51% 107%, #45572bc9 0 27%, transparent 53%);
+.tile[data-terrain="puddle"] { --terrain-art: url('assets/game/bear-revenge/puddle-1.webp'); --terrain-span: 94%; }
+.tile[data-terrain="puddle"][data-terrain-variant="1"] { --terrain-art: url('assets/game/bear-revenge/puddle-2.webp'); }
+.tile[data-terrain="puddle"][data-terrain-variant="2"] { --terrain-art: url('assets/game/bear-revenge/puddle-3.webp'); }
+.tile::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc((100% - var(--terrain-span, 100%)) / 2);
+  background: var(--terrain-art, none) center / contain no-repeat;
+  pointer-events: none;
 }
-.tile[data-terrain="puddle"] {
-  background:
-    radial-gradient(ellipse at 42% 43%, #a5d3cb 0 9%, transparent 11%),
-    radial-gradient(ellipse at 52% 62%, #71a9a2 0 24%, #507c76 26% 34%, #68593d 37%, transparent 41%);
-}
+.tile[data-terrain="bank"]::before { top: 30%; }
+.tile[data-terrain="puddle"]::before { top: 12%; }
+#battlefield.is-cinematic meter,
+#battlefield.is-cinematic .heading { visibility: hidden; }
 .tile.occupied { z-index: var(--unit-layer); }
 .unit-sprite {
   position: absolute;
@@ -147,7 +145,7 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
   position: absolute;
   z-index: 20;
   left: clamp(.4rem, calc(var(--speaker-x) - var(--dialogue-offset)), calc(100% - var(--dialogue-width) - .4rem));
-  top: var(--speaker-y);
+  top: max(var(--speaker-y), 7.5rem);
   transform: translateY(-100%);
   display: grid;
   grid-template-columns: 2.75rem 1fr;

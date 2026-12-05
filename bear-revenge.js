@@ -363,11 +363,14 @@
     get('talk-face').src = 'assets/game/bear-revenge/' + art + '.webp';
     get('talk-speaker').textContent = speaker.name;
     get('talk-line').textContent = words;
-    talk.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const viewport = field.parentElement;
+    const speakerX = (position.x + .5) * field.clientWidth / width;
+    if (viewport.scrollWidth > viewport.clientWidth) viewport.scrollLeft = speakerX - viewport.clientWidth / 2;
   }
 
   function render() {
     const playable = !intro && !result;
+    field.classList.toggle('is-cinematic', !playable && dialogueStep < currentDialogue().length);
     const than = units.find(unit => unit.id === 'than');
     const victoryPosition = result === 'victory' ? dialoguePosition(than) : null;
     const endingLine = result && currentDialogue()[dialogueStep];
@@ -396,7 +399,8 @@
       tile.classList.toggle('move', movable || healTarget);
       tile.classList.toggle('target', target);
       tile.dataset.terrain = terrain;
-      tile.classList.toggle('selected', Boolean(unit && unit === selected));
+      if (terrain === 'puddle') tile.dataset.terrainVariant = (x + 2 * y) % 3;
+      tile.classList.toggle('selected', Boolean(playable && unit && unit === selected));
       tile.classList.toggle('boss', unit?.id === 'bro');
       tile.style.setProperty('--unit-layer', y + 1);
       tile.classList.toggle('fallen', Boolean(unit && unit === fallen));
@@ -468,7 +472,7 @@
   get('start').addEventListener('click', () => {
     briefing.close();
     renderDialogue();
-    if (!talk.hidden) get('talk-next').focus();
+    if (!talk.hidden) get('talk-next').focus({ preventScroll: true });
   });
   get('guide').addEventListener('click', () => {
     openBriefing('guide');
@@ -489,11 +493,11 @@
       intro = false;
       status = 'Select an ally and choose a highlighted square.';
       render();
-      get('roster').firstElementChild.focus();
+      get('roster').firstElementChild.focus({ preventScroll: true });
       return;
     }
     render();
-    if (talk.hidden) get('restart').focus();
+    if (talk.hidden) get('restart').focus({ preventScroll: true });
   });
   get('end-turn').addEventListener('click', enemyTurn);
   get('restart').addEventListener('click', setup);
