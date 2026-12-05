@@ -1,7 +1,14 @@
 (() => {
   const width = 14;
   const height = 8;
-  const obstacles = new Set(['4,0', '4,1', '4,6', '7,1', '7,6', '9,0', '9,7', '10,6']);
+  const trees = new Set(['0,0', '1,0', '4,0', '4,1', '7,1', '9,0', '12,0', '13,0']);
+  const rocks = new Set(['4,6', '10,6']);
+  const stream = new Set([
+    ...Array.from({ length: width }, (_, x) => squareKey(x, height - 1)),
+    ...[0, 1, 5, 6, 7, 8, 13].map(x => squareKey(x, height - 2)),
+  ]);
+  const puddles = new Set(['2,6', '5,5', '8,5', '12,6']);
+  const blocked = new Set([...trees, ...rocks, ...stream]);
   const support = {
     valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
     brave: { name: 'Brave', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
@@ -25,7 +32,7 @@
   const get = id => document.getElementById(id);
   const field = get('battlefield');
   const tiles = [];
-  let units, selected, action, turn, intro, result, status;
+  let units, selected, action, turn, intro, result, status, fallen;
 
   const standardStats = [10, 10, 5, 5];
   const animalStats = [10, 10, 10, 10];
@@ -59,6 +66,7 @@
     selected = units.find(unit => unit.id === 'than');
     action = 'move';
     turn = 1;
+    fallen = null;
     intro = true;
     result = '';
     status = 'Brother Bear rises and points at Nga Than. “You! Remember me?” Nga Than recoils.';
@@ -68,7 +76,7 @@
   const at = (x, y) => units.find(unit => standing(unit) && unit.x === x && unit.y === y);
   const active = enemy => units.filter(unit => unit.enemy === enemy && standing(unit));
   const clearTile = (x, y) => x >= 0 && x < width && y >= 0 && y < height &&
-    !obstacles.has(squareKey(x, y)) && !at(x, y);
+    !blocked.has(squareKey(x, y)) && !at(x, y);
   const cost = (unit, key) => {
     if (key === 'attack') return 0;
     return skills[key].mana ? Math.ceil(unit.maxMp * skills[key].mana) : skillCost(unit);
@@ -112,7 +120,7 @@
     const [stepX, stepY] = heading;
     const x = unit.x + stepX * 2;
     const y = unit.y + stepY * 2;
-    return clearTile(unit.x + stepX, unit.y + stepY) && clearTile(x, y) ? { x, y, heading } : null;
+    return clearTile(unit.x + stepX, unit.y + stepY) && clearTile(x, y) ? { path: [{ x: unit.x + stepX, y: unit.y + stepY, heading }, { x, y, heading }] } : null;
   }
 
   const canAttack = (unit, target, key) => unit && target && unit.enemy !== target.enemy &&
@@ -121,7 +129,7 @@
 
   function steps(unit, limit) {
     const reachable = new Map();
-    const queue = [{ x: unit.x, y: unit.y, length: 0 }];
+    const queue = [{ x: unit.x, y: unit.y, length: 0, path: [] }];
     for (const current of queue) {
       if (current.length >= limit) continue;
       for (const [dx, dy] of directions) {
@@ -129,7 +137,7 @@
         const y = current.y + dy;
         const key = squareKey(x, y);
         if (!clearTile(x, y) || reachable.has(key)) continue;
-        const step = { x, y, length: current.length + 1, heading: [dx, dy] };
+        const step = { x, y, length: current.length + 1, path: [...current.path, { x, y, heading: [dx, dy] }] };
         reachable.set(key, step);
         queue.push(step);
       }
@@ -138,14 +146,17 @@
   }
 
   function strike(unit, target, key) {
+    unit.mp -= cost(unit, key);
+    unit.acted = true;
+    if (key === 'madRush') {
+      const slip = move(unit, rushLanding(unit, target));
+      if (slip) return slip;
+    }
     const critical = unit.buffs.brave > turn && Math.random() < .5;
     const amount = damage(unit, target, key) * (critical ? 2 : 1);
-    if (key === 'madRush') move(unit, rushLanding(unit, target));
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    unit.mp -= cost(unit, key);
-    unit.acted = true;
     target.hp = Math.max(0, target.hp - amount);
     const effects = [];
     if (standing(target) && key === 'madRush' && unit.id === 'bro') {
@@ -173,11 +184,18 @@
       (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
-  function move(unit, step) {
-    unit.x = step.x;
-    unit.y = step.y;
-    unit.heading = step.heading;
+  function move(unit, route) {
     unit.moved = true;
+    for (const step of route.path) {
+      Object.assign(unit, step);
+      if (puddles.has(squareKey(unit.x, unit.y)) && Math.random() < 0.10) {
+        unit.acted = true;
+        unit.dazeTurns = 1;
+        fallen = unit;
+        return unit.name + ' slips in a puddle and loses the rest of this turn.';
+      }
+    }
+    return '';
   }
 
   function select(unit) {
@@ -197,9 +215,9 @@
     } else if (action === 'move' && !selected.moved && !selected.dazeTurns) {
       const step = steps(selected, 3).get(squareKey(x, y));
       if (!step) return;
-      move(selected, step);
+      const slip = move(selected, step);
       action = 'attack';
-      status = selected.name + ' moved. Choose an attack or select another ally.';
+      status = slip || selected.name + ' moved. Choose an attack or select another ally.';
     } else return;
     render();
   }
@@ -213,6 +231,7 @@
   }
 
   function enemyTurn() {
+    fallen = null;
     const notes = [];
     for (const ally of active(false)) {
       ally.dazeTurns = Math.max(0, ally.dazeTurns - 1);
@@ -230,9 +249,10 @@
       if (!attack) {
         const nearest = tile => allies.reduce((best, ally) => Math.min(best, distance(tile, ally)), Infinity);
         const step = [...steps(enemy, enemy.id === 'bro' ? 3 : 2).values()].sort((a, b) => nearest(a) - nearest(b))[0];
-        if (step && nearest(step) < nearest(enemy)) move(enemy, step);
-        attack = animalAttack(enemy, allies);
+        if (step && nearest(step) < nearest(enemy)) attack = move(enemy, step);
+        if (!attack) attack = animalAttack(enemy, allies);
       }
+      if (fallen === enemy) enemy.dazeTurns = 0;
       if (attack) notes.push(attack);
     }
     turn++;
@@ -301,6 +321,13 @@
         tile.append(reaction);
       }
     }
+    if (fallen) {
+      const reaction = document.createElement('span');
+      reaction.className = 'reaction slip-reaction';
+      reaction.textContent = fallen === unit ? '💫' : '😲!';
+      reaction.setAttribute('aria-hidden', 'true');
+      tile.append(reaction);
+    }
     const hp = document.createElement('meter');
     hp.max = unit.maxHp;
     hp.value = unit.hp;
@@ -313,16 +340,26 @@
     const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, 3) : new Map();
     for (const { tile, x, y } of tiles) {
       const unit = at(x, y);
-      const rock = obstacles.has(squareKey(x, y));
+      const key = squareKey(x, y);
+      const terrain = stream.has(key) ? 'stream' : puddles.has(key) ? 'puddle' :
+        trees.has(key) ? 'tree' : rocks.has(key) ? 'rock' : 'ground';
+      const terrainLabel = {
+        stream: 'Stream · blocked',
+        puddle: 'Puddle · 10% chance to slip and lose the rest of the turn',
+        tree: 'Tree · blocked',
+        rock: 'Rock · blocked',
+        ground: 'Square ' + (x + 1) + ', ' + (y + 1),
+      }[terrain];
       const healTarget = playable && action === 'patch' && canPatch(selected, unit);
       const target = playable && skills[action] && canAttack(selected, unit, action);
       const movable = available.has(squareKey(x, y));
       tile.classList.toggle('move', movable || healTarget);
       tile.classList.toggle('target', target);
-      tile.classList.toggle('rock', rock);
+      tile.dataset.terrain = terrain;
       tile.classList.toggle('selected', Boolean(unit && unit === selected));
       tile.classList.toggle('boss', unit?.id === 'bro');
-      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') : rock ? 'Blocked terrain' : 'Square ' + (x + 1) + ', ' + (y + 1);
+      tile.classList.toggle('fallen', Boolean(unit && unit === fallen));
+      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;
       tile.setAttribute('aria-label', tile.title);
       tile.tabIndex = target || movable || (playable && unit && !unit.enemy) ? 0 : -1;
       paintTile(tile, unit);
