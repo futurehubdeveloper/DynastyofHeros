@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
-  <link rel="stylesheet" href="bear-revenge.css?v=painted-terrain">
+  <link rel="stylesheet" href="bear-revenge.css?v=battle-motion">
   <script defer src="village-battle.js"></script>
-  <script defer src="bear-revenge.js?v=painted-terrain"></script>
+  <script defer src="bear-revenge.js?v=battle-motion"></script>
 </head>
 <body>
   <main>
@@ -14,7 +14,7 @@
       <div><a href="game.html">← Back to Game page</a><h1>The Revenge of Brother Bear</h1></div>
       <div class="battle-tools"><span id="turn-label"></span><button id="guide" type="button">Field guide</button><button id="restart" type="button">Restart</button></div>
     </header>
-    <div class="map-scroll">
+    <div class="battle-layout"><div class="map-scroll">
       <div id="battlefield" aria-label="Forest clearing battlefield">
         <section id="battle-talk" class="battle-talk" aria-label="Mission dialogue" hidden>
           <img id="talk-face" alt="">
@@ -23,11 +23,19 @@
         </section>
       </div>
     </div>
+    <aside class="battle-sidebar" aria-label="Battle controls and character information">
+      <section id="unit-info" class="unit-info">
+        <header><img id="unit-face" alt=""><div><small id="unit-rank"></small><h2 id="unit-name"></h2></div></header>
+        <label>HP <span id="unit-hp-text"></span><meter id="unit-hp"></meter></label>
+        <label>MP <span id="unit-mp-text"></span><meter id="unit-mp"></meter></label>
+        <div class="unit-combat-stats"><span>ATK <b id="unit-atk"></b></span><span>DEF <b id="unit-def"></b></span></div>
+        <p id="unit-effects"></p>
+      </section>
+      <nav id="roster" aria-label="Select an ally"></nav>
+      <div id="actions" aria-label="Battle actions"></div>
+      <button id="end-turn" type="button" hidden>End turn</button>
+    </aside></div>
     <p id="battle-status" role="status"></p>
-    <nav id="roster" aria-label="Select an ally"></nav>
-    <p id="unit-stats"></p>
-    <div id="actions" aria-label="Battle actions"></div>
-    <button id="end-turn" type="button" hidden>End turn</button>
     <dialog id="briefing" aria-labelledby="briefing-title">
       <h2 id="briefing-title">The Revenge of Brother Bear</h2>
       <p>Brother Bear has found Nga Than again. With Ms Bear and four sambars behind him, he blocks the brothers and Mae Pan in a forest clearing.</p>

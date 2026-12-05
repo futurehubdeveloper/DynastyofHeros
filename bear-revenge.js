@@ -37,7 +37,7 @@
     defeat: [['bro', 'Fatty, you will pay for it now!'], ['than', 'Mama…']],
   };
   const tiles = [];
-  let units, selected, action, turn, intro, result, status, fallen, dialogueStep, briefingMode;
+  let units, selected, action, turn, intro, result, status, fallen, dialogueStep, briefingMode, busy, inspecting, animals;
 
   const standardStats = [10, 10, 5, 5];
   const animalStats = [10, 10, 10, 10];
@@ -75,6 +75,8 @@
     intro = true;
     result = '';
     dialogueStep = 0;
+    busy = animals = false;
+    inspecting = null;
     status = 'Brother Bear rises and points at Nga Than. “Fatty, I found you!!!” Nga Than recoils.';
     openBriefing('mission');
     render();
@@ -152,11 +154,56 @@
     return reachable;
   }
 
-  function strike(unit, target, key) {
+  const tileFor = unit => tiles[unit.y * width + unit.x].tile;
+  const spriteFor = unit => tileFor(unit).querySelector('.unit-sprite');
+  function offset(from, to) {
+    const a = tileFor(from).getBoundingClientRect();
+    const b = tileFor(to).getBoundingClientRect();
+    return [b.left - a.left, b.top - a.top];
+  }
+  const translate = (x, y) => 'translate(' + x + 'px,' + y + 'px)';
+
+  async function animate(element, frames, duration) {
+    if (!element?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    await element.animate(frames, {duration, easing: 'ease-in-out'}).finished;
+  }
+
+  async function fightMotion(unit, target, key, damage) {
+    const [x, y] = offset(unit, target);
+    const heavy = ['chop', 'heavyChop', 'bigSlap'].includes(key);
+    const ranged = unit.id === 'nyo';
+    const sign = x < 0 ? -1 : 1;
+    const reach = (ranged ? -9 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
+    await animate(spriteFor(unit), [
+      {transform:'none'},
+      {transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (heavy ? 22 : 9)) + 'deg)', offset:.36},
+      {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (heavy ? 22 : 9)) + 'deg)', offset:.73},
+      {transform:'none'},
+    ], heavy ? 350 : 220);
+    if (ranged) {
+      const arrow = document.createElement('span');
+      arrow.className = 'battle-arrow';
+      tileFor(unit).append(arrow);
+      const rotation = ' rotate(' + Math.atan2(y, x) + 'rad)';
+      await animate(arrow, [{transform:rotation.trim()}, {transform:translate(x, y) + rotation}], 210);
+      arrow.remove();
+    }
+    const hit = document.createElement('span');
+    hit.className = 'battle-hit' + (heavy ? ' heavy' : '');
+    hit.textContent = '−' + damage;
+    tileFor(target).append(hit);
+    await Promise.all([
+      animate(hit, [{opacity:0}, {opacity:1, offset:.2}, {opacity:0, transform:'translate(-50%, -20px)'}], 320),
+      animate(spriteFor(target), [{transform:'none'}, {transform:translate(sign * 8, -3), offset:.35}, {transform:'none'}], 220),
+    ]);
+    hit.remove();
+  }
+
+  async function strike(unit, target, key) {
     unit.mp -= cost(unit, key);
     unit.acted = true;
     if (key === 'madRush') {
-      const slip = move(unit, rushLanding(unit, target));
+      const slip = await move(unit, rushLanding(unit, target), true);
       if (slip) return slip;
     }
     const critical = unit.buffs.brave > turn && Math.random() < .5;
@@ -164,6 +211,8 @@
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    render();
+    await fightMotion(unit, target, key, amount);
     target.hp = Math.max(0, target.hp - amount);
     const effects = [];
     if (standing(target) && key === 'madRush' && unit.id === 'bro') {
@@ -179,6 +228,8 @@
         blocker.dazeTurns = Math.max(blocker.dazeTurns, 2);
         effects.push('Both enemies are dazed for two turns.');
       } else if (clearTile(x, y)) {
+        const [dx, dy] = offset(target, { x, y });
+        await animate(spriteFor(target), [{transform:'none'}, {transform:translate(dx, dy)}], 125);
         Object.assign(target, { x, y });
         effects.push(target.name + ' is pushed back and dazed for two turns.');
       } else {
@@ -194,14 +245,23 @@
       (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
-  function move(unit, route) {
+  async function move(unit, route, rush = false) {
     unit.moved = true;
     for (const step of route.path) {
+      const [x, y] = offset(unit, step);
+      const sprite = spriteFor(unit);
+      if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
+      await animate(sprite, [
+        {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
+        {transform:translate(x, y)},
+      ], rush ? 105 : 175);
       Object.assign(unit, step);
+      render();
       if (puddles.has(squareKey(unit.x, unit.y)) && Math.random() < 0.10) {
         unit.acted = true;
         unit.dazeTurns = 1;
         fallen = unit;
+        render();
         return unit.name + ' slips in a puddle and loses the rest of this turn.';
       }
     }
@@ -210,29 +270,51 @@
 
   function select(unit) {
     selected = unit;
+    inspecting = null;
     action = unit.moved ? 'attack' : 'move';
     status = unit.name + ' selected.';
     render();
   }
 
-  function clickTile(x, y) {
-    if (intro || result) return;
+  async function clickTile(x, y) {
+    if (intro || result || busy) return;
     const unit = at(x, y);
     if (action === 'patch' && canPatch(selected, unit)) return patch(selected, unit);
     if (unit && !unit.enemy) return select(unit);
-    if (skills[action] && canAttack(selected, unit, action)) {
-      status = strike(selected, unit, action);
-    } else if (action === 'move' && !selected.moved && !selected.dazeTurns) {
-      const step = steps(selected, 3).get(squareKey(x, y));
-      if (!step) return;
-      const slip = move(selected, step);
-      action = 'attack';
-      status = slip || selected.name + ' moved. Choose an attack or select another ally.';
-    } else return;
-    render();
+    const hit = skills[action] && canAttack(selected, unit, action);
+    const route = action === 'move' && !selected.moved && !selected.dazeTurns && steps(selected, 3).get(squareKey(x, y));
+    if (!hit && !route) {
+      if (unit?.enemy) {
+        inspecting = unit;
+        renderInfo();
+      }
+      return;
+    }
+    await duringMotion(async () => {
+      if (hit) {
+        status = await strike(selected, unit, action);
+      } else {
+        const slip = await move(selected, route);
+        action = 'attack';
+        status = slip || selected.name + ' moved. Choose an attack or select another ally.';
+      }
+    });
   }
 
-  function animalAttack(enemy, allies) {
+  async function duringMotion(run, enemyPhase = false) {
+    busy = true;
+    animals = enemyPhase;
+    inspecting = null;
+    render();
+    try {
+      await run();
+    } finally {
+      busy = animals = false;
+      render();
+    }
+  }
+
+  async function animalAttack(enemy, allies) {
     for (const key of [...enemy.techniques, 'attack']) {
       const target = allies.find(ally => canAttack(enemy, ally, key));
       if (target) return strike(enemy, target, key);
@@ -241,6 +323,10 @@
   }
 
   function enemyTurn() {
+    if (!busy && !intro && !result) return duringMotion(resolveAnimals, true);
+  }
+
+  async function resolveAnimals() {
     fallen = null;
     const notes = [];
     for (const ally of active(false)) {
@@ -255,12 +341,12 @@
       }
       enemy.acted = false;
       const allies = active(false);
-      let attack = animalAttack(enemy, allies);
+      let attack = await animalAttack(enemy, allies);
       if (!attack) {
         const nearest = tile => allies.reduce((best, ally) => Math.min(best, distance(tile, ally)), Infinity);
         const step = [...steps(enemy, enemy.id === 'bro' ? 3 : 2).values()].sort((a, b) => nearest(a) - nearest(b))[0];
-        if (step && nearest(step) < nearest(enemy)) attack = move(enemy, step);
-        if (!attack) attack = animalAttack(enemy, allies);
+        if (step && nearest(step) < nearest(enemy)) attack = await move(enemy, step);
+        if (!attack) attack = await animalAttack(enemy, allies);
       }
       if (fallen === enemy) enemy.dazeTurns = 0;
       if (attack) notes.push(attack);
@@ -368,8 +454,29 @@
     if (viewport.scrollWidth > viewport.clientWidth) viewport.scrollLeft = speakerX - viewport.clientWidth / 2;
   }
 
+  function renderInfo() {
+    const unit = inspecting || selected;
+    get('unit-info').hidden = !unit;
+    if (!unit) return;
+    get('unit-face').src = 'assets/game/bear-revenge/' + unit.art + '.webp';
+    get('unit-name').textContent = unit.name;
+    get('unit-rank').textContent = unit.rank + ' · Lv. ' + unit.level;
+    for (const [key, value, max] of [['hp', unit.hp, unit.maxHp], ['mp', unit.mp, unit.maxMp]]) {
+      const meter = get('unit-' + key);
+      meter.max = max;
+      meter.value = value;
+      get('unit-' + key + '-text').textContent = value + ' / ' + max;
+    }
+    get('unit-atk').textContent = unit.str;
+    get('unit-def').textContent = unit.def;
+    const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
+      .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
+    if (unit.dazeTurns) effects.push('Dazed');
+    get('unit-effects').textContent = effects.join(' · ');
+  }
+
   function render() {
-    const playable = !intro && !result;
+    const playable = !intro && !result && !busy;
     field.classList.toggle('is-cinematic', !playable && dialogueStep < currentDialogue().length);
     const than = units.find(unit => unit.id === 'than');
     const victoryPosition = result === 'victory' ? dialoguePosition(than) : null;
@@ -406,7 +513,7 @@
       tile.classList.toggle('fallen', Boolean(unit && unit === fallen));
       tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;
       tile.setAttribute('aria-label', tile.title);
-      tile.tabIndex = target || movable || (playable && unit && !unit.enemy) ? 0 : -1;
+      tile.tabIndex = target || movable || (playable && unit) ? 0 : -1;
       paintTile(tile, unit, escaping);
       tile.classList.toggle('victory-run', escaping);
       if (escaping) tile.style.setProperty('--escape-distance', -(x + 2) * 103 + '%');
@@ -417,22 +524,18 @@
       defeat: 'Defeat. The forest belongs to Brother Bear.',
     };
     message.textContent = endings[result] || (intro ? status : 'Round ' + turn + ' · ' + status);
-    get('turn-label').textContent = 'Turn ' + turn + ' · Family';
+    get('turn-label').textContent = 'Turn ' + turn + (animals ? ' · Animals' : ' · Family');
+    get('guide').disabled = get('restart').disabled = busy;
     renderDialogue();
-    get('end-turn').hidden = !playable;
+    get('end-turn').hidden = intro || Boolean(result);
+    get('end-turn').disabled = busy;
     get('roster').replaceChildren(...active(false).map(unit =>
       button(unit.name + (unit.dazeTurns ? ' · Dazed' : unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
-    const buffs = selected ? Object.entries(selected.buffs)
-      .filter(([, expiry]) => expiry > turn)
-      .map(([key, expiry]) => ' · ' + support[key].name + ' (' + (expiry - turn) + ' turns)')
-      .join('') : '';
-    get('unit-stats').textContent = selected ? selected.name + ' · ' + selected.rank + ' Lv. ' + selected.level +
-      ' · HP ' + selected.hp + '/' + selected.maxHp + ' · MP ' + selected.mp + '/' + selected.maxMp +
-      ' · ATK ' + selected.str + ' · DEF ' + selected.def + buffs + (selected.dazeTurns ? ' · Dazed' : '') : '';
+    renderInfo();
     const actions = get('actions');
     actions.replaceChildren();
     if (!playable) return;
-    actions.append(button('Move', () => { action = 'move'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
+    actions.append(button('Move', () => { inspecting = null; action = 'move'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
     for (const key of ['attack', ...selected.techniques]) {
       const skill = support[key];
       if (skill) {
@@ -452,7 +555,7 @@
         continue;
       }
       const label = skills[key].name + ' · ' + skills[key].range(selected) + ' tile range' + (cost(selected, key) ? ' · ' + cost(selected, key) + ' MP' : '');
-      actions.append(button(label, () => { action = key; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
+      actions.append(button(label, () => { inspecting = null; action = key; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
     }
     actions.append(button('Defend', () => {
       selected.defending = selected.acted = true;
