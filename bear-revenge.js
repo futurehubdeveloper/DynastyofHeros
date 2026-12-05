@@ -38,7 +38,7 @@
       makeUnit('kyan', 'Nga Kyan', 10, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
-      makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 5, 5]),
+      makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', [], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 10, 3, '🐻', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
       makeUnit('ms', 'Ms Bear', 12, 'Elite', 11, 4, '🐻', ['slap'], animalStats, true),
