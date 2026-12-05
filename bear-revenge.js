@@ -45,8 +45,8 @@
 
   function setup() {
     units = [
-      makeUnit('kan', 'Nga Kan', 10, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
-      makeUnit('kyan', 'Nga Kyan', 10, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
+      makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
+      makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 7, 7]),
