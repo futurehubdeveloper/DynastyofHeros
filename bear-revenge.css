@@ -27,17 +27,15 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
   width: max(100%, 40rem);
   gap: 1px;
   isolation: isolate;
-  background:
-    radial-gradient(ellipse at 45% 45%, #bc9b66 0, #8b804a 41%, transparent 70%),
-    repeating-radial-gradient(ellipse at 30% 20%, #38583a 0 6px, #3f603b 7px 13px);
+  background: #8b804a url('assets/game/bear-revenge/forest-clearing.webp') center / 100% 100% no-repeat;
   border: 1px solid #71875a;
 }
 .tile {
   aspect-ratio: 1.25;
   padding: 0;
-  border: 1px solid #23372155;
+  border: 1px solid #24341724;
   border-radius: 0;
-  background: #24341720;
+  background: transparent;
   position: relative;
 }
 .tile.move { box-shadow: inset 0 0 0 2px #96d4ac; }
@@ -52,18 +50,19 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
 .tile[data-terrain="rock"] {
   background: radial-gradient(ellipse at 50% 55%, #939189 0 28%, #666860 30% 43%, #314d30 46%);
 }
-.tile[data-terrain="stream"] {
-  border-color: #254b5255;
+.tile[data-terrain="stream"] { border-color: transparent; }
+.tile[data-terrain="bank"] {
   background:
-    repeating-linear-gradient(169deg, transparent 0 8px, #b7dfd94d 9px 10px, transparent 11px 16px),
-    linear-gradient(166deg, #6aa49e, #347581 54%, #315d6f);
+    radial-gradient(ellipse at 36% 77%, #6b792fc9 0 9%, transparent 19%),
+    radial-gradient(ellipse at 64% 86%, #4e622ecd 0 11%, transparent 25%),
+    radial-gradient(ellipse at 51% 107%, #45572bc9 0 27%, transparent 53%);
 }
 .tile[data-terrain="puddle"] {
   background:
     radial-gradient(ellipse at 42% 43%, #a5d3cb 0 9%, transparent 11%),
     radial-gradient(ellipse at 52% 62%, #71a9a2 0 24%, #507c76 26% 34%, #68593d 37%, transparent 41%);
 }
-.tile img { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
+.tile img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 1px #201a1380); position: absolute; inset: 0; }
 .animal { font-size: clamp(1.25rem, 3vw, 2rem); display: inline-block; position: relative; line-height: 1; }
 .boss .animal { font-size: clamp(1.55rem, 4vw, 2.7rem); }
 .bear-body {

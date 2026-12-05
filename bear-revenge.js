@@ -3,12 +3,10 @@
   const height = 8;
   const trees = new Set(['0,0', '1,0', '4,0', '4,1', '7,1', '9,0', '12,0', '13,0']);
   const rocks = new Set(['4,6', '10,6']);
-  const stream = new Set([
-    ...Array.from({ length: width }, (_, x) => squareKey(x, height - 1)),
-    ...[0, 1, 5, 6, 7, 8, 13].map(x => squareKey(x, height - 2)),
-  ]);
+  const stream = new Set(Array.from({ length: width }, (_, x) => squareKey(x, height - 1)));
+  const banks = new Set([0, 1, 5, 6, 7, 8, 13].map(x => squareKey(x, height - 2)));
   const puddles = new Set(['2,6', '5,5', '8,5', '12,6']);
-  const blocked = new Set([...trees, ...rocks, ...stream]);
+  const blocked = new Set([...trees, ...rocks, ...stream, ...banks]);
   const support = {
     valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
     brave: { name: 'Brave', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
@@ -347,10 +345,11 @@
       const escaping = escapeFrom?.x === x && escapeFrom.y === y;
       const unit = escaping ? than : at(x, y);
       const key = squareKey(x, y);
-      const terrain = stream.has(key) ? 'stream' : puddles.has(key) ? 'puddle' :
+      const terrain = stream.has(key) ? 'stream' : banks.has(key) ? 'bank' : puddles.has(key) ? 'puddle' :
         trees.has(key) ? 'tree' : rocks.has(key) ? 'rock' : 'ground';
       const terrainLabel = {
         stream: 'Stream · blocked',
+        bank: 'Reedy stream bank · blocked',
         puddle: 'Puddle · 10% chance to slip and lose the rest of the turn',
         tree: 'Tree · blocked',
         rock: 'Rock · blocked',
