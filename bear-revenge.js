@@ -178,7 +178,7 @@
         effects.push(target.name + ' is dazed for two turns.');
       }
     }
-    if (!active(target.enemy).length) result = target.enemy ? 'Victory! The animals retreat.' : 'Defeat. The forest belongs to Brother Bear.';
+    if (!active(target.enemy).length) result = target.enemy ? 'victory' : 'defeat';
     const actionName = key === 'attack' ? ' attacks' : ' uses ' + skills[key].name + ' on';
     return unit.name + actionName + ' ' + target.name + ' for ' + amount +
       (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
@@ -337,9 +337,15 @@
 
   function render() {
     const playable = !intro && !result;
+    const than = units.find(unit => unit.id === 'than');
+    const escapeFrom = result === 'victory' ? (
+      standing(than) ? than :
+        tiles.filter(({ x, y }) => clearTile(x, y)).sort((a, b) => distance(a, than) - distance(b, than))[0]
+    ) : null;
     const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, 3) : new Map();
     for (const { tile, x, y } of tiles) {
-      const unit = at(x, y);
+      const escaping = escapeFrom?.x === x && escapeFrom.y === y;
+      const unit = escaping ? than : at(x, y);
       const key = squareKey(x, y);
       const terrain = stream.has(key) ? 'stream' : puddles.has(key) ? 'puddle' :
         trees.has(key) ? 'tree' : rocks.has(key) ? 'rock' : 'ground';
@@ -363,8 +369,15 @@
       tile.setAttribute('aria-label', tile.title);
       tile.tabIndex = target || movable || (playable && unit && !unit.enemy) ? 0 : -1;
       paintTile(tile, unit);
+      tile.classList.toggle('victory-run', escaping);
+      if (escaping) tile.style.setProperty('--escape-distance', -(x + 2) * 103 + '%');
     }
-    get('battle-status').textContent = result || (intro ? status : 'Round ' + turn + ' · ' + status);
+    const message = get('battle-status');
+    const endings = {
+      victory: 'Victory! The animals retreat.\nNga Than: “Haha, let’s escape!”',
+      defeat: 'Defeat. The forest belongs to Brother Bear.\nBrother Bear: “Fatty, you will pay for it now!”\nNga Than: “Mama…”',
+    };
+    message.textContent = endings[result] || (intro ? status : 'Round ' + turn + ' · ' + status);
     get('start').hidden = !intro;
     get('end-turn').hidden = !playable;
     get('restart').hidden = !result;

@@ -92,3 +92,22 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
   .fallen img, .fallen .animal { animation: slip-fall .35s ease-out both; }
 }
 @keyframes slip-fall { from { rotate: 0deg; } 45% { rotate: 16deg; } to { rotate: -22deg; } }
+
+#battle-status { white-space: pre-line; }
+.tile.victory-run { z-index: 3; }
+.tile.victory-run img {
+  animation: escape-run .85s 1.65s linear forwards;
+}
+.tile.victory-run meter { display: none; }
+@keyframes escape-run {
+  0% { transform: translateX(0) rotate(-9deg); }
+  22% { transform: translate(calc(var(--escape-distance) * .22), -14%) rotate(-15deg); }
+  44% { transform: translateX(calc(var(--escape-distance) * .44)) rotate(-9deg); }
+  66% { transform: translate(calc(var(--escape-distance) * .66), -14%) rotate(-15deg); }
+  88% { transform: translateX(calc(var(--escape-distance) * .88)) rotate(-9deg); opacity: 1; }
+  100% { transform: translateX(var(--escape-distance)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile.victory-run img { animation: escape-hide 1ms 1.65s forwards; }
+}
+@keyframes escape-hide { to { visibility: hidden; } }
