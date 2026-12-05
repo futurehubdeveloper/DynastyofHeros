@@ -4,23 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
-  <link rel="stylesheet" href="bear-revenge.css?v=chapter11-sprites">
+  <link rel="stylesheet" href="bear-revenge.css?v=mission-dialogue">
   <script defer src="village-battle.js"></script>
-  <script defer src="bear-revenge.js?v=chapter11-sprites"></script>
+  <script defer src="bear-revenge.js?v=mission-dialogue"></script>
 </head>
 <body>
   <main>
-    <a href="game.html">← Missions</a>
-    <h1>The Revenge of Brother Bear</h1>
-    <p>Defeat all six animals in the forest clearing. Puddles in the clearing and beside the stream have a 10% chance to make anyone stepping in them slip and lose the rest of their turn.</p>
+    <header class="battle-header">
+      <div><a href="game.html">← Back to Game page</a><h1>The Revenge of Brother Bear</h1></div>
+      <div class="battle-tools"><span id="turn-label"></span><button id="guide" type="button">Field guide</button><button id="restart" type="button">Restart</button></div>
+    </header>
+    <div class="map-scroll">
+      <div id="battlefield" aria-label="Forest clearing battlefield">
+        <section id="battle-talk" class="battle-talk" aria-label="Mission dialogue" hidden>
+          <img id="talk-face" alt="">
+          <div aria-live="polite"><strong id="talk-speaker"></strong><p id="talk-line"></p></div>
+          <button id="talk-next" type="button">Continue</button>
+        </section>
+      </div>
+    </div>
     <p id="battle-status" role="status"></p>
-    <div class="map-scroll"><div id="battlefield" aria-label="Forest clearing battlefield"></div></div>
     <nav id="roster" aria-label="Select an ally"></nav>
     <p id="unit-stats"></p>
     <div id="actions" aria-label="Battle actions"></div>
-    <button id="start" type="button">Start battle</button>
     <button id="end-turn" type="button" hidden>End turn</button>
-    <button id="restart" type="button" hidden>Play again</button>
+    <dialog id="briefing" aria-labelledby="briefing-title">
+      <h2 id="briefing-title">The Revenge of Brother Bear</h2>
+      <p>Brother Bear has found Nga Than again. With Ms Bear and four sambars behind him, he blocks the brothers and Mae Pan in a forest clearing.</p>
+      <div class="briefing-rules">
+        <section><h3>Victory</h3><p>Defeat Brother Bear, Ms Bear, and all four sambars.</p></section>
+        <section><h3>Defeat</h3><p>The mission ends if all six heroes fall.</p></section>
+        <section><h3>Tactics</h3><p>Every step into a puddle has a 10% chance to end that unit’s turn. Use clear paths around the water.</p></section>
+        <section><h3>Controls</h3><p>Select a hero, then a command and a highlighted square. Each hero can move up to three squares and take one action. End Turn lets the animals respond.</p></section>
+      </div>
+      <div class="briefing-actions"><button id="start" type="button" autofocus>Begin Mission</button><a href="game.html">← Back to Game page</a></div>
+    </dialog>
   </main>
 </body>
 </html>

@@ -110,3 +110,76 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
   .tile.victory-run img { animation: escape-hide 1ms 1.65s forwards; }
 }
 @keyframes escape-hide { to { visibility: hidden; } }
+
+.battle-header, .battle-tools { display: flex; align-items: center; justify-content: space-between; gap: .65rem 1rem; flex-wrap: wrap; }
+.battle-header { margin-bottom: .5rem; }
+.battle-header h1 { margin: .12rem 0 0; }
+.battle-header a { font-size: .79rem; letter-spacing: .04em; text-transform: uppercase; }
+.battle-tools #turn-label { font-size: .85rem; font-weight: 700; }
+#battlefield { position: relative; }
+#briefing {
+  box-sizing: border-box;
+  width: min(50rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 4px double #927747;
+  border-radius: .5rem;
+  background: radial-gradient(ellipse at top, #f6eac3, #e1d0a6);
+  color: #352512;
+  box-shadow: 0 0 0 3px #dfc78e, 0 1rem 3rem #1e160e9e;
+  text-align: center;
+  font: 1.05rem/1.4 Georgia, serif;
+}
+#briefing::backdrop { background: #231b12a6; }
+#briefing h2 { margin: 0 0 .5rem; font-size: clamp(1.65rem, 5vw, 2.65rem); text-transform: uppercase; line-height: 1.15; }
+#briefing > p { margin: .65rem auto 1rem; max-width: 42rem; }
+.briefing-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; text-align: left; }
+.briefing-rules section { padding: .55rem .7rem; border: 1px solid #9c845b; }
+.briefing-rules h3 { margin: 0; font-size: 1rem; text-transform: uppercase; }
+.briefing-rules p { margin: .2rem 0 0; font-size: .94rem; }
+.briefing-actions { display: flex; align-items: center; justify-content: center; gap: .65rem 1.2rem; flex-wrap: wrap; margin-top: 1rem; }
+.briefing-actions button { padding: .65rem 1rem; background: #143044; color: #fff1c5; border: 1px solid #927747; font: bold 1rem Georgia, serif; text-transform: uppercase; }
+.briefing-actions a { color: #492e15; font-weight: bold; }
+.battle-talk {
+  --dialogue-width: min(25rem, 76vw);
+  --dialogue-offset: calc(var(--dialogue-width) / 2);
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 20;
+  left: clamp(.4rem, calc(var(--speaker-x) - var(--dialogue-offset)), calc(100% - var(--dialogue-width) - .4rem));
+  top: var(--speaker-y);
+  transform: translateY(-100%);
+  display: grid;
+  grid-template-columns: 2.75rem 1fr;
+  gap: .25rem .7rem;
+  width: var(--dialogue-width);
+  padding: .8rem;
+  border: 2px solid #a68350;
+  border-radius: .8rem;
+  color: #392911;
+  background: #fff0bf;
+  box-shadow: 0 .2rem #5d4229bb, 0 .4rem .9rem #15100750;
+  font: 1.02rem/1.25 Georgia, serif;
+}
+.battle-talk[hidden] { display: none; }
+.battle-talk::after {
+  position: absolute;
+  top: 100%;
+  left: clamp(1rem, var(--dialogue-offset), calc(100% - 1rem));
+  width: .65rem;
+  height: .65rem;
+  content: '';
+  background: inherit;
+  border-right: 2px solid #a68350;
+  border-bottom: 2px solid #a68350;
+  transform: translate(-50%, -48%) rotate(45deg);
+}
+.battle-talk.left-speaker { --dialogue-offset: calc(var(--dialogue-width) * .3); }
+.battle-talk.right-speaker { --dialogue-offset: calc(var(--dialogue-width) * .7); }
+.battle-talk.below-speaker { transform: none; }
+.battle-talk.below-speaker::after { top: 0; transform: translate(-50%, -55%) rotate(225deg); }
+.battle-talk img { grid-row: span 2; width: 2.75rem; height: 3.25rem; object-fit: contain; }
+.battle-talk p { margin: .25rem 0 0; }
+.battle-talk button { grid-column: 2; justify-self: end; background: #f0d99a; color: #3c2b15; font-size: .85rem; }
+#briefing :focus-visible, .battle-talk :focus-visible { outline-color: #345673; }
+@media (max-width: 520px) { .briefing-rules { grid-template-columns: 1fr; } }

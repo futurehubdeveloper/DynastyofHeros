@@ -29,8 +29,15 @@
   };
   const get = id => document.getElementById(id);
   const field = get('battlefield');
+  const briefing = get('briefing');
+  const talk = get('battle-talk');
+  const conversations = {
+    opening: [['bro', 'You! Remember me?']],
+    victory: [['than', 'Haha, let’s escape!']],
+    defeat: [['bro', 'Fatty, you will pay for it now!'], ['than', 'Mama…']],
+  };
   const tiles = [];
-  let units, selected, action, turn, intro, result, status, fallen;
+  let units, selected, action, turn, intro, result, status, fallen, dialogueStep, briefingMode;
 
   const standardStats = [10, 10, 5, 5];
   const animalStats = [10, 10, 10, 10];
@@ -67,7 +74,9 @@
     fallen = null;
     intro = true;
     result = '';
+    dialogueStep = 0;
     status = 'Brother Bear rises and points at Nga Than. “You! Remember me?” Nga Than recoils.';
+    openBriefing('mission');
     render();
   }
 
@@ -176,7 +185,10 @@
         effects.push(target.name + ' is dazed for two turns.');
       }
     }
-    if (!active(target.enemy).length) result = target.enemy ? 'victory' : 'defeat';
+    if (!active(target.enemy).length) {
+      result = target.enemy ? 'victory' : 'defeat';
+      dialogueStep = 0;
+    }
     const actionName = key === 'attack' ? ' attacks' : ' uses ' + skills[key].name + ' on';
     return unit.name + actionName + ' ' + target.name + ' for ' + amount +
       (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
@@ -275,21 +287,21 @@
     return element;
   }
 
-  function paintTile(tile, unit) {
+  function paintTile(tile, unit, escaping) {
     tile.replaceChildren();
     tile.classList.remove('occupied');
     if (!unit) return;
     const sprite = document.createElement('img');
     sprite.className = intro && unit.id === 'bro' ? 'unit-sprite challenge' : 'unit-sprite';
     let art = unit.art;
-    if (unit.id === 'than' && intro) art = 'nga-than-startled';
+    if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
     sprite.src = 'assets/game/bear-revenge/' + art + '.webp';
     sprite.alt = '';
     sprite.draggable = false;
     tile.classList.add('occupied');
     const [dx, dy] = unit.heading;
-    if (dx && (unit.enemy ? dx > 0 : dx < 0)) sprite.classList.add('mirrored');
+    if (escaping || (dx && (unit.enemy ? dx > 0 : dx < 0))) sprite.classList.add('mirrored');
     tile.append(sprite);
 
     if (unit.enemy && !intro) {
@@ -317,17 +329,56 @@
     tile.append(hp);
   }
 
+  function openBriefing(mode) {
+    briefingMode = mode;
+    get('start').textContent = mode === 'mission' ? 'Begin Mission' : 'Return to Mission';
+    if (!briefing.open) briefing.showModal();
+  }
+
+  function currentDialogue() {
+    return (intro ? conversations.opening : conversations[result]) || [];
+  }
+
+  function dialoguePosition(unit) {
+    const occupant = at(unit.x, unit.y);
+    if (!occupant || occupant === unit) return unit;
+    return tiles.filter(({ x, y }) => clearTile(x, y)).sort((a, b) => distance(a, unit) - distance(b, unit))[0];
+  }
+
+  function renderDialogue() {
+    const line = currentDialogue()[dialogueStep];
+    talk.hidden = briefing.open || !line;
+    if (talk.hidden) return;
+    const [id, words] = line;
+    const speaker = units.find(unit => unit.id === id);
+    const position = dialoguePosition(speaker) || speaker;
+    const below = position.y < 2;
+    const art = id === 'than' && result === 'defeat' ? 'nga-than-startled' :
+      id === 'bro' && !intro ? 'bro-bear-ready' : speaker.art;
+    talk.style.setProperty('--speaker-x', (position.x + .5) * 100 / width + '%');
+    talk.style.setProperty('--speaker-y', (position.y + (below ? .9 : id === 'bro' ? -1.1 : -.8)) * 100 / height + '%');
+    talk.classList.toggle('below-speaker', below);
+    talk.classList.toggle('left-speaker', position.x < width / 3);
+    talk.classList.toggle('right-speaker', position.x >= width * 2 / 3);
+    get('talk-face').src = 'assets/game/bear-revenge/' + art + '.webp';
+    get('talk-speaker').textContent = speaker.name;
+    get('talk-line').textContent = words;
+    talk.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
   function render() {
     const playable = !intro && !result;
     const than = units.find(unit => unit.id === 'than');
-    const escapeFrom = result === 'victory' ? (
-      standing(than) ? than :
-        tiles.filter(({ x, y }) => clearTile(x, y)).sort((a, b) => distance(a, than) - distance(b, than))[0]
-    ) : null;
+    const victoryPosition = result === 'victory' ? dialoguePosition(than) : null;
+    const endingLine = result && currentDialogue()[dialogueStep];
+    const endingSpeaker = endingLine ? units.find(unit => unit.id === endingLine[0]) : null;
+    const speakerPosition = endingSpeaker ? dialoguePosition(endingSpeaker) : null;
     const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, 3) : new Map();
     for (const { tile, x, y } of tiles) {
-      const escaping = escapeFrom?.x === x && escapeFrom.y === y;
-      const unit = escaping ? than : at(x, y);
+      const victoryTile = victoryPosition?.x === x && victoryPosition.y === y;
+      const endingTile = speakerPosition?.x === x && speakerPosition.y === y;
+      const escaping = victoryTile && !endingLine;
+      const unit = victoryTile ? than : endingTile ? endingSpeaker : at(x, y);
       const key = squareKey(x, y);
       const terrain = stream.has(key) ? 'stream' : banks.has(key) ? 'bank' : puddles.has(key) ? 'puddle' :
         trees.has(key) ? 'tree' : rocks.has(key) ? 'rock' : 'ground';
@@ -352,19 +403,19 @@
       tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;
       tile.setAttribute('aria-label', tile.title);
       tile.tabIndex = target || movable || (playable && unit && !unit.enemy) ? 0 : -1;
-      paintTile(tile, unit);
+      paintTile(tile, unit, escaping);
       tile.classList.toggle('victory-run', escaping);
       if (escaping) tile.style.setProperty('--escape-distance', -(x + 2) * 103 + '%');
     }
     const message = get('battle-status');
     const endings = {
-      victory: 'Victory! The animals retreat.\nNga Than: “Haha, let’s escape!”',
-      defeat: 'Defeat. The forest belongs to Brother Bear.\nBrother Bear: “Fatty, you will pay for it now!”\nNga Than: “Mama…”',
+      victory: 'Victory! The animals retreat.',
+      defeat: 'Defeat. The forest belongs to Brother Bear.',
     };
     message.textContent = endings[result] || (intro ? status : 'Round ' + turn + ' · ' + status);
-    get('start').hidden = !intro;
+    get('turn-label').textContent = 'Turn ' + turn + ' · Family';
+    renderDialogue();
     get('end-turn').hidden = !playable;
-    get('restart').hidden = !result;
     get('roster').replaceChildren(...active(false).map(unit =>
       button(unit.name + (unit.dazeTurns ? ' · Dazed' : unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
     const buffs = selected ? Object.entries(selected.buffs)
@@ -415,10 +466,34 @@
     }
   }
   get('start').addEventListener('click', () => {
-    intro = false;
-    status = 'Select an ally and choose a highlighted square.';
+    briefing.close();
+    renderDialogue();
+    if (!talk.hidden) get('talk-next').focus();
+  });
+  get('guide').addEventListener('click', () => {
+    openBriefing('guide');
+    renderDialogue();
+  });
+  briefing.addEventListener('cancel', event => {
+    if (briefingMode === 'mission') {
+      event.preventDefault();
+      return;
+    }
+    briefing.close();
+    renderDialogue();
+    event.preventDefault();
+  });
+  get('talk-next').addEventListener('click', () => {
+    dialogueStep++;
+    if (intro && dialogueStep >= currentDialogue().length) {
+      intro = false;
+      status = 'Select an ally and choose a highlighted square.';
+      render();
+      get('roster').firstElementChild.focus();
+      return;
+    }
     render();
-    get('roster').firstElementChild.focus();
+    if (talk.hidden) get('restart').focus();
   });
   get('end-turn').addEventListener('click', enemyTurn);
   get('restart').addEventListener('click', setup);
