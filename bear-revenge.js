@@ -21,6 +21,7 @@
       return approach < 0 ? 2 : approach === 0 ? 1.5 : 1;
     } },
     heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
+    hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
     bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
     slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
@@ -61,7 +62,7 @@
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
-      makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'shoulderBreak'], [15, 8, 7, 7]),
+      makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
       makeUnit('ms', 'Ms Bear', 12, 'Elite', 15, 4, 'ms-bear', ['slap'], animalStats, true),
@@ -170,7 +171,7 @@
 
   async function fightMotion(unit, target, key, damage) {
     const [x, y] = offset(unit, target);
-    const heavy = ['chop', 'heavyChop', 'bigSlap'].includes(key);
+    const heavy = ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const ranged = unit.id === 'nyo';
     const sign = x < 0 ? -1 : 1;
     const reach = (ranged ? -9 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
@@ -211,9 +212,13 @@
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    render();
-    await fightMotion(unit, target, key, amount);
-    target.hp = Math.max(0, target.hp - amount);
+    let strikes = 0;
+    while (strikes < (skills[key].strikes || 1) && standing(target)) {
+      render();
+      await fightMotion(unit, target, key, amount);
+      target.hp = Math.max(0, target.hp - amount);
+      strikes++;
+    }
     const effects = [];
     if (standing(target) && key === 'madRush' && unit.id === 'bro') {
       target.dazeTurns = Math.max(target.dazeTurns, 1);
@@ -241,7 +246,7 @@
       dialogueStep = 0;
     }
     const actionName = key === 'attack' ? ' attacks' : ' uses ' + skills[key].name + ' on';
-    return unit.name + actionName + ' ' + target.name + ' for ' + amount +
+    return unit.name + actionName + ' ' + target.name + ' for ' + (strikes > 1 ? strikes + ' × ' : '') + amount +
       (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
@@ -511,7 +516,7 @@
       tile.classList.toggle('boss', unit?.id === 'bro');
       tile.style.setProperty('--unit-layer', y + 1);
       tile.classList.toggle('fallen', Boolean(unit && unit === fallen));
-      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;
+      tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) * (skills[action].strikes || 1) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;
       tile.setAttribute('aria-label', tile.title);
       tile.tabIndex = target || movable || (playable && unit) ? 0 : -1;
       paintTile(tile, unit, escaping);
