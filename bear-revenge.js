@@ -16,10 +16,11 @@
     attack: { name: 'Attack', range: unit => unit.id === 'nyo' ? 8 : 1, power: () => 1 },
     chop: { name: 'Dhar Khote · Big Chop', range: () => 1, power: () => 2 },
     poke: { name: 'Dhar Htoe · Light Poke', range: () => 1, power: () => 1.25 },
-    stab: { name: 'Stab', range: () => 1, power: (unit, target) => {
+    stab: { name: 'Multi Stab', range: () => 1, power: (unit, target) => {
       const approach = (unit.x - target.x) * target.heading[0] + (unit.y - target.y) * target.heading[1];
       return approach < 0 ? 2 : approach === 0 ? 1.5 : 1;
     } },
+    multiShots: { name: 'Multi Shots', range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 },
     heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
     hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
@@ -60,7 +61,7 @@
     units = [
       makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
-      makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab'], [10, 10, 6, 4]),
+      makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
@@ -172,7 +173,15 @@
   async function fightMotion(unit, target, key, damage) {
     const [x, y] = offset(unit, target);
     const heavy = ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
-    const ranged = unit.id === 'nyo';
+    const ranged = unit.id === 'nyo' || key === 'multiShots';
+    const bow = key === 'multiShots' ? document.createElement('span') : null;
+    if (bow) {
+      bow.setAttribute('aria-hidden', 'true');
+      bow.style.cssText = 'position:absolute;pointer-events:none;z-index:10;width:.9rem;height:1.7rem;top:-18%;' +
+        (x < 0 ? 'left:-4%;transform:scaleX(-1);' : 'right:-4%;') +
+        'border:2px solid #6d411f;border-left:1px solid #f4d6a0;border-radius:0 95% 95% 0;';
+      tileFor(unit).append(bow);
+    }
     const sign = x < 0 ? -1 : 1;
     const reach = (ranged ? -9 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
     await animate(spriteFor(unit), [
@@ -188,6 +197,7 @@
       const rotation = ' rotate(' + Math.atan2(y, x) + 'rad)';
       await animate(arrow, [{transform:rotation.trim()}, {transform:translate(x, y) + rotation}], 210);
       arrow.remove();
+      bow?.remove();
     }
     const hit = document.createElement('span');
     hit.className = 'battle-hit' + (heavy ? ' heavy' : '');
@@ -208,16 +218,21 @@
       if (slip) return slip;
     }
     const critical = unit.buffs.brave > turn && Math.random() < .5;
-    const amount = damage(unit, target, key) * (critical ? 2 : 1);
+    const skill = skills[key];
+    const base = damage(unit, target, key);
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    let strikes = 0;
-    while (strikes < (skills[key].strikes || 1) && standing(target)) {
+    const hits = [];
+    let anyCritical = critical;
+    while (hits.length < (skill.strikes || 1) && standing(target)) {
+      const arrowCritical = Boolean(skill.criticalChance && Math.random() < skill.criticalChance);
+      const amount = Math.floor(base * (critical ? 2 : arrowCritical ? skill.criticalPower : 1));
+      anyCritical ||= arrowCritical;
       render();
       await fightMotion(unit, target, key, amount);
       target.hp = Math.max(0, target.hp - amount);
-      strikes++;
+      hits.push(amount);
     }
     const effects = [];
     if (standing(target) && key === 'madRush' && unit.id === 'bro') {
@@ -246,8 +261,8 @@
       dialogueStep = 0;
     }
     const actionName = key === 'attack' ? ' attacks' : ' uses ' + skills[key].name + ' on';
-    return unit.name + actionName + ' ' + target.name + ' for ' + (strikes > 1 ? strikes + ' × ' : '') + amount +
-      (critical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
+    return unit.name + actionName + ' ' + target.name + ' for ' + hits.join(' + ') +
+      (anyCritical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
   async function move(unit, route, rush = false) {
