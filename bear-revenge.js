@@ -435,6 +435,18 @@
     const [dx, dy] = unit.heading;
     if (escaping || (dx && (unit.enemy ? dx > 0 : dx < 0))) sprite.classList.add('mirrored');
     tile.append(sprite);
+    if (unit.defending && !escaping && unit !== fallen) {
+      sprite.style.translate = (dx < 0 ? '3px' : '-3px') + ' 1px';
+      sprite.style.scale = (sprite.classList.contains('mirrored') ? '-1' : '1') + ' .86';
+      sprite.style.rotate = (dx < 0 ? '8deg' : '-8deg');
+      const guard = document.createElement('span');
+      guard.textContent = 'DEF';
+      guard.setAttribute('aria-hidden', 'true');
+      guard.style.cssText = 'position:absolute;z-index:2;left:50%;bottom:20%;transform:translateX(-50%);' +
+        'pointer-events:none;background:#183449;color:#deefff;border:1px solid #9ec9e6;' +
+        'border-radius:3px;padding:1px 3px;font:bold .65rem system-ui;';
+      tile.append(guard);
+    }
 
     if (unit.enemy && !intro) {
       const heading = document.createElement('span');
@@ -518,6 +530,7 @@
     const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
       .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
     if (unit.dazeTurns) effects.push('Dazed');
+    if (unit.defending) effects.push('Defending (+30% DEF)');
     get('unit-effects').textContent = effects.join(' · ');
   }
 
