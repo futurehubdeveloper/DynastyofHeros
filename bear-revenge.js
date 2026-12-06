@@ -30,6 +30,7 @@
     bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
     slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
     madRush: { name: 'Mad Rush', range: () => 3, power: () => 1.25 },
+    arrowRain: { name: 'Arrow Rain', range: () => 7, power: () => 1, mana: .3 },
     power: { name: 'Power Shot', range: () => 10, power: (unit, target) => distance(unit, target) <= 5 ? 2 : 1.5 },
   };
   const get = id => document.getElementById(id);
@@ -65,7 +66,7 @@
       makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots'], [10, 10, 6, 4]),
-      makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot'], [10, 10, 6, 4]),
+      makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot', 'arrowRain'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch', 'pray'], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
@@ -192,6 +193,7 @@
   async function fightMotion(unit, target, key, damage) {
     const [x, y] = offset(unit, target);
     const heavy = ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
+    const charged = key === 'power';
     const ranged = unit.id === 'nyo' || key === 'multiShots';
     const bow = key === 'multiShots' ? document.createElement('span') : null;
     if (bow) {
@@ -205,16 +207,17 @@
     const reach = (ranged ? -9 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
     await animate(spriteFor(unit), [
       {transform:'none'},
-      {transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (heavy ? 22 : 9)) + 'deg)', offset:.36},
+      {filter:charged ? 'brightness(1.65) drop-shadow(0 0 7px #ffc367)' : '', transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (heavy ? 22 : 9)) + 'deg)', offset:.36},
       {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (heavy ? 22 : 9)) + 'deg)', offset:.73},
       {transform:'none'},
-    ], heavy ? 350 : 220);
+    ], charged ? 580 : heavy ? 350 : 220);
     if (ranged) {
       const arrow = document.createElement('span');
       arrow.className = 'battle-arrow';
+      if (charged) arrow.style.cssText = 'width:2.3rem;height:.24rem;box-shadow:0 0 9px 3px #ffb83d;background:#fff2a8;';
       tileFor(unit).append(arrow);
       const rotation = ' rotate(' + Math.atan2(y, x) + 'rad)';
-      await animate(arrow, [{transform:rotation.trim()}, {transform:translate(x, y) + rotation}], 210);
+      await animate(arrow, [{transform:rotation.trim()}, {transform:translate(x, y) + rotation}], charged ? 155 : 210);
       arrow.remove();
       bow?.remove();
     }
@@ -229,6 +232,47 @@
     hit.remove();
   }
 
+  async function rainArrow(point, from, to, rotation, duration) {
+    const arrow = document.createElement('span');
+    arrow.className = 'battle-arrow';
+    arrow.style.top = '18%';
+    tileFor(point).append(arrow);
+    await animate(arrow, [
+      {transform:translate(...from) + ' rotate(' + rotation + 'deg)'},
+      {transform:translate(...to) + ' rotate(' + rotation + 'deg)'},
+    ], duration);
+    arrow.remove();
+  }
+
+  async function arrowRain(unit, center, critical) {
+    const targets = active(!unit.enemy).filter(target => distance(center, target) <= 1);
+    const sprite = spriteFor(unit);
+    await animate(sprite, [{transform:'none'}, {transform:'translateY(-6px) rotate(-19deg)'}], 190);
+    for (let i = 0; i < 3; i++) {
+      await rainArrow(unit, [0, 0], [(i - 1) * 20, -120], -78 + i * 9, 110);
+    }
+    await Promise.all([-17, 0, 17].map((x, i) =>
+      rainArrow(center, [x + 25, -145 - i * 18], [x, 10], 100, 240 + i * 35)));
+    const impacts = targets.map(target => {
+      const amount = damage(unit, target, 'arrowRain') * (critical ? 2 : 1);
+      target.hp = Math.max(0, target.hp - amount);
+      const hit = document.createElement('span');
+      hit.className = 'battle-hit';
+      hit.textContent = '−' + amount;
+      tileFor(target).append(hit);
+      return { hit, label: target.name + ' −' + amount + ' HP' };
+    });
+    await Promise.all(impacts.map(async ({hit}) => {
+      await animate(hit, [{opacity:1}, {opacity:0, transform:'translate(-50%, -20px)'}], 350);
+      hit.remove();
+    }));
+    if (!active(!unit.enemy).length) {
+      result = unit.enemy ? 'defeat' : 'victory';
+      dialogueStep = 0;
+    }
+    return unit.name + ' uses Arrow Rain. ' + impacts.map(({label}) => label).join(', ') + (critical ? ' (critical hit).' : '.');
+  }
+
   async function strike(unit, target, key) {
     unit.mp -= cost(unit, key);
     unit.acted = true;
@@ -237,6 +281,7 @@
       if (slip) return slip;
     }
     const critical = unit.buffs.brave > turn && Math.random() < .5;
+    if (key === 'arrowRain') return arrowRain(unit, target, critical);
     const skill = skills[key];
     const base = damage(unit, target, key);
     const dx = target.x - unit.x;
@@ -323,7 +368,17 @@
   async function clickTile(x, y) {
     if (intro || result || busy) return;
     const unit = at(x, y);
-    if (action === 'patch' && canPatch(selected, unit)) return patch(selected, unit);
+    if (action === 'patch') {
+      if (canPatch(selected, unit)) return patch(selected, unit);
+      if (unit) {
+        status = unit === selected ? 'Patch targets another ally.' :
+          unit.enemy ? 'Patch only heals teammates.' :
+          unit.hp >= unit.maxHp ? unit.name + ' already has full HP.' :
+          'That teammate is outside Patch’s five-square range.';
+        render();
+      }
+      return;
+    }
     if (unit && !unit.enemy) return select(unit);
     const hit = skills[action] && canAttack(selected, unit, action);
     const route = action === 'move' && !selected.moved && !selected.dazeTurns && steps(selected, 3).get(squareKey(x, y));
@@ -602,9 +657,11 @@
         if (key === 'patch') {
           actions.append(button('Patch · 150 HP · 5 tile range · 75 MP', () => {
             action = key;
-            status = 'Select an injured teammate within five squares.';
+            status = active(false).some(ally => canPatch(selected, ally)) ?
+              'Select a highlighted injured teammate within five squares.' :
+              'Patch needs another teammate with missing HP within five squares. No eligible teammate is in range.';
             render();
-          }, disabled || !active(false).some(ally => canPatch(selected, ally)), action === key));
+          }, disabled, action === key));
         } else {
           const remaining = Math.max(0, selected.buffs[key] - turn);
           const label = skill.name + ' · ' + skill.bonus + ' · ' +
@@ -615,7 +672,7 @@
         continue;
       }
       const label = skills[key].name + ' · ' + skills[key].range(selected) + ' tile range' + (cost(selected, key) ? ' · ' + cost(selected, key) + ' MP' : '');
-      actions.append(button(label, () => { inspecting = null; action = key; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
+      actions.append(button(label, () => { inspecting = null; action = key; if (key === 'arrowRain') status = 'Select an enemy within seven squares. Arrow Rain also hits enemies on adjacent squares.'; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
     }
     actions.append(button('Defend', () => {
       selected.defending = selected.acted = true;
