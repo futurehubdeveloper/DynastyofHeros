@@ -12,6 +12,7 @@
     brave: { name: 'Brave', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
   };
+  const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
   const skills = {
     attack: { name: 'Attack', range: unit => unit.id === 'nyo' ? 8 : 1, power: () => 1 },
     chop: { name: 'Dhar Khote · Big Chop', range: () => 1, power: () => 2 },
@@ -20,7 +21,8 @@
       const approach = (unit.x - target.x) * target.heading[0] + (unit.y - target.y) * target.heading[1];
       return approach < 0 ? 2 : approach === 0 ? 1.5 : 1;
     } },
-    multiShots: { name: 'Multi Shots', range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 },
+    multiShots: { ...rapidVolley, name: 'Multi Shots' },
+    rapidShot: { ...rapidVolley, name: 'Rapid Shot' },
     heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
     hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
@@ -62,7 +64,7 @@
       makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots'], [10, 10, 6, 4]),
-      makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power'], [10, 10, 6, 4]),
+      makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
