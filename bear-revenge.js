@@ -11,6 +11,7 @@
     valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
     brave: { name: 'Brave', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
+    pray: { name: 'Pray', duration: 3, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, mana: 225 },
   };
   const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
   const skills = {
@@ -49,7 +50,7 @@
   function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
     return { id, name, level, rank, x, y, art, techniques, enemy, hp, mp, maxHp: hp, maxMp: mp,
-      buffs: { valor: 0, brave: 0 },
+      buffs: { valor: 0, brave: 0, pray: 0 },
       get str() { return Math.round(attack * (this.buffs.valor > turn ? 1.1 : 1)); },
       get def() {
         const valor = this.buffs.valor > turn ? 1.1 : 1;
@@ -66,7 +67,7 @@
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
-      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch'], [6, 15, 3, 4]),
+      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch', 'pray'], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
       makeUnit('ms', 'Ms Bear', 12, 'Elite', 15, 4, 'ms-bear', ['slap'], animalStats, true),
       ...[[13, 1], [16, 2], [13, 5], [15, 6]].map(([x, y], index) =>
@@ -106,12 +107,28 @@
       distance(unit, target) <= support.patch.range && canSupport(unit, 'patch');
   }
 
+  function healPrayingTeam() {
+    let healed = 0;
+    for (const ally of active(false)) {
+      if (ally.buffs.pray <= turn) continue;
+      const amount = Math.min(support.pray.healing, ally.maxHp - ally.hp);
+      ally.hp += amount;
+      healed += amount;
+    }
+    return healed;
+  }
+
   function rally(unit, key) {
     if (!canSupport(unit, key)) return;
     const skill = support[key];
     active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
     unit.acted = true;
-    status = unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for five turns.';
+    unit.mp -= skill.mana || 0;
+    status = unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for ' + skill.duration + ' turns.';
+    if (key === 'pray') {
+      const healed = healPrayingTeam();
+      if (healed) status += ' Pray restores ' + healed + ' HP across the team.';
+    }
     render();
   }
 
@@ -203,11 +220,11 @@
     }
     const hit = document.createElement('span');
     hit.className = 'battle-hit' + (heavy ? ' heavy' : '');
-    hit.textContent = '−' + damage;
+    hit.textContent = damage === null ? 'DODGE' : '−' + damage;
     tileFor(target).append(hit);
     await Promise.all([
       animate(hit, [{opacity:0}, {opacity:1, offset:.2}, {opacity:0, transform:'translate(-50%, -20px)'}], 320),
-      animate(spriteFor(target), [{transform:'none'}, {transform:translate(sign * 8, -3), offset:.35}, {transform:'none'}], 220),
+      animate(spriteFor(target), [{transform:'none'}, {transform:translate(sign * (damage === null ? 18 : 8), damage === null ? -9 : -3), offset:.35}, {transform:'none'}], 220),
     ]);
     hit.remove();
   }
@@ -225,6 +242,11 @@
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    if (target.buffs.pray > turn && Math.random() < support.pray.dodge) {
+      render();
+      await fightMotion(unit, target, key, null);
+      return target.name + ' dodges ' + unit.name + '’s ' + (key === 'attack' ? 'attack' : skills[key].name) + '.';
+    }
     const hits = [];
     let anyCritical = critical;
     while (hits.length < (skill.strikes || 1) && standing(target)) {
@@ -374,6 +396,8 @@
       if (attack) notes.push(attack);
     }
     turn++;
+    const healed = result ? 0 : healPrayingTeam();
+    if (healed) notes.push('Pray restores ' + healed + ' HP across the team.');
     for (const ally of active(false)) {
       ally.defending = false;
       ally.acted = false;
@@ -571,7 +595,8 @@
         } else {
           const remaining = Math.max(0, selected.buffs[key] - turn);
           const label = skill.name + ' · ' + skill.bonus + ' · ' +
-            (remaining ? 'ready in ' + remaining + ' turns' : '5 turns');
+            (remaining ? 'ready in ' + remaining + ' turns' : skill.duration + ' turns') +
+            (skill.mana ? ' · ' + skill.mana + ' MP' : '');
           actions.append(button(label, () => rally(selected, key), disabled));
         }
         continue;
