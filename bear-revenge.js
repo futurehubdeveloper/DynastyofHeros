@@ -284,35 +284,56 @@
       pray: [{transform:'none'}, {transform:'translateY(7px) rotate(-14deg) scale(1,.82)', offset:.53}, {transform:'none'}],
       patch: [{transform:'translateY(-10px) rotate(-12deg)'}, {transform:'translateY(5px) rotate(13deg)', offset:.6}, {transform:'none'}],
     };
-    await Promise.all([animate(spriteFor(unit), gestures[key], 540), impactCue(unit, key)]);
+    const motion = async () => {
+      if (!await playModelFrames(unit, 'pan-' + key, [{transform:'none'}, {transform:'none'}], 660)) {
+        await animate(spriteFor(unit), gestures[key], 540);
+      }
+    };
+    await Promise.all([motion(), impactCue(unit, key)]);
     name.remove();
   }
 
-  const bearFrameCounts = { slap: 12, rush: 8, impact: 10, stomp: 12 };
-  const bearFrameLoads = new Map();
+  const modelFrameCounts = {
+    slap: 12, rush: 8, impact: 10, stomp: 12,
+    'kan-slash': 12, 'kan-walk': 10, 'htoo-stab': 12, 'htoo-shot': 12,
+    'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
+    'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
+  };
+  const heroStrikeClips = {
+    kan: { attack:'kan-slash', chop:'kan-slash' },
+    htoo: { stab:'htoo-stab', multiShots:'htoo-shot' },
+    nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
+    than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
+  };
+  const modelFrameLoads = new Map();
 
-  function loadBearFrames(clip, url) {
-    if (!bearFrameLoads.has(clip)) {
+  function loadModelFrames(clip, url) {
+    if (!modelFrameLoads.has(clip)) {
       const image = new Image();
       image.src = url;
-      bearFrameLoads.set(clip, image.decode().then(() => true, () => false));
+      modelFrameLoads.set(clip, image.decode().then(() => true, () => false));
     }
-    return bearFrameLoads.get(clip);
+    return modelFrameLoads.get(clip);
   }
 
-  async function playBearFrames(unit, clip, movement, duration) {
+  async function playModelFrames(unit, clip, movement, duration) {
     const sprite = spriteFor(unit);
-    if (unit.id !== 'bro' || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (!modelFrameCounts[clip] || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const url = 'assets/game/bear-revenge/model-' + clip + '.webp';
-    if (!await loadBearFrames(clip, url)) return false;
+    if (!await loadModelFrames(clip, url)) return false;
     const tile = tileFor(unit);
     const actor = document.createElement('span');
-    const count = bearFrameCounts[clip];
+    const count = modelFrameCounts[clip];
     actor.setAttribute('aria-hidden', 'true');
     actor.className = 'unit-sprite';
     actor.style.cssText = 'height:216%;width:auto;aspect-ratio:1;left:50%;bottom:-12%;translate:-50% 0;' +
       'background:no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '");';
-    actor.style.scale = sprite.classList.contains('mirrored') ? '1 1' : '-1 1';
+    const flipModel = (unit.id === 'bro') !== sprite.classList.contains('mirrored');
+    actor.style.scale = flipModel ? '-1 1' : '1 1';
+    if (unit.id !== 'bro') {
+      actor.style.height = '175%';
+      actor.style.bottom = '2%';
+    }
     const layer = tile.style.zIndex;
     tile.style.zIndex = '18';
     sprite.style.visibility = 'hidden';
@@ -334,7 +355,7 @@
     return true;
   }
 
-  async function fightMotion(unit, target, key, damage) {
+  async function fightMotion(unit, target, key, damage, firstHit = true) {
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
     const stomp = key === 'buttStomp';
@@ -361,7 +382,12 @@
     ] : [
       {transform:'none'}, {transform:translate(x * .42, y * .42), offset:.58}, {transform:'none'},
     ];
-    const played = bearClip && await playBearFrames(unit, bearClip, bearMotion, stomp ? 780 : 560);
+    const heroClip = heroStrikeClips[unit.id]?.[key];
+    const volleyContinues = !firstHit && key === 'rapidShot';
+    const played = volleyContinues || (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
+      (heroClip && await playModelFrames(unit, heroClip,
+        ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
+        charged || key === 'rapidShot' ? 660 : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
@@ -425,7 +451,9 @@
     const targets = active(!unit.enemy).filter(target => distance(center, target) <= 1);
     const name = cue(unit, 'skill-caption', 'Arrow Rain');
     const sprite = spriteFor(unit);
-    await animate(sprite, [{transform:'none'}, {transform:'translateY(-6px) rotate(-19deg)'}], 190);
+    if (!await playModelFrames(unit, 'nyo-rain', [{transform:'none'}, {transform:'none'}], 710)) {
+      await animate(sprite, [{transform:'none'}, {transform:'translateY(-6px) rotate(-19deg)'}], 190);
+    }
     for (let i = 0; i < 3; i++) {
       await rainArrow(unit, [0, 0], [(i - 1) * 20, -120], -78 + i * 9, 110);
     }
@@ -479,7 +507,7 @@
       const amount = Math.floor(base * (critical ? 2 : arrowCritical ? skill.criticalPower : 1));
       anyCritical ||= arrowCritical;
       render();
-      await fightMotion(unit, target, key, amount);
+      await fightMotion(unit, target, key, amount, hits.length === 0);
       target.hp = Math.max(0, target.hp - amount);
       hits.push(amount);
     }
@@ -524,7 +552,8 @@
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
         {transform:translate(x, y)},
       ];
-      if (!(rush && await playBearFrames(unit, 'rush', travel, 195))) {
+      const pathClip = rush && unit.id === 'bro' ? 'rush' : unit.id === 'kan' ? 'kan-walk' : null;
+      if (!(pathClip && await playModelFrames(unit, pathClip, travel, rush ? 195 : 255))) {
         await animate(sprite, travel, rush ? 105 : 175);
       }
       Object.assign(unit, step);
