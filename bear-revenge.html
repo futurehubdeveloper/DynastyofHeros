@@ -15,7 +15,9 @@
       <div><a href="game.html">← Back to Game page</a><h1>The Revenge of Brother Bear</h1></div>
       <div class="battle-tools"><span id="turn-label"></span><button id="guide" type="button">Field guide</button><button id="restart" type="button">Restart</button></div>
     </header>
-    <div class="battle-layout"><div class="map-scroll">
+    <div class="battle-layout">
+      <div class="battle-map">
+        <div class="map-scroll">
       <div id="battlefield" aria-label="Forest clearing battlefield">
         <section id="battle-talk" class="battle-talk" aria-label="Mission dialogue" hidden>
           <img id="talk-face" alt="">
@@ -23,7 +25,9 @@
           <button id="talk-next" type="button">Continue</button>
         </section>
       </div>
-    </div>
+        </div>
+        <nav id="roster" aria-label="Select an ally"></nav>
+      </div>
     <aside class="battle-sidebar" aria-label="Battle controls and character information">
       <section id="unit-info" class="unit-info unit-panel">
         <header class="unit-head"><div class="portrait"><img id="unit-face" alt=""></div><div><small id="unit-rank"></small><h2 id="unit-name"></h2></div></header>
@@ -32,7 +36,6 @@
         <div class="unit-combat-stats"><span>ATK <b id="unit-atk"></b></span><span>DEF <b id="unit-def"></b></span></div>
         <p id="unit-effects"></p>
       </section>
-      <nav id="roster" aria-label="Select an ally"></nav>
       <div id="actions" class="commands" aria-label="Battle commands"></div>
       <button id="end-turn" type="button" hidden>End turn</button>
     </aside></div>
