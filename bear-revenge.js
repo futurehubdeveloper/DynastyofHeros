@@ -75,7 +75,7 @@
         makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 11 + index % 2, 'Elite', x, y, 'sambar-' + (index + 1), ['madRush'], animalStats, true)),
     ];
     selected = units.find(unit => unit.id === 'than');
-    action = 'move';
+    action = 'idle';
     turn = 1;
     fallen = null;
     intro = true;
@@ -138,7 +138,7 @@
     target.hp += amount;
     unit.mp -= support.patch.mana;
     unit.acted = true;
-    action = 'move';
+    action = 'idle';
     status = unit.name + ' patches ' + target.name + ' and restores ' + amount + ' HP.';
     render();
   }
@@ -360,7 +360,7 @@
   function select(unit) {
     selected = unit;
     inspecting = null;
-    action = unit.moved ? 'attack' : 'move';
+    action = 'idle';
     status = unit.name + ' selected.';
     render();
   }
@@ -394,7 +394,7 @@
         status = await strike(selected, unit, action);
       } else {
         const slip = await move(selected, route);
-        action = 'attack';
+        action = 'idle';
         status = slip || selected.name + ' moved. Choose an attack or select another ally.';
       }
     });
@@ -459,7 +459,7 @@
       ally.moved = false;
     }
     if (!standing(selected)) selected = active(false)[0];
-    action = 'move';
+    action = 'idle';
     status = notes.join(' ') || 'The animals close in.';
     render();
   }
@@ -649,7 +649,7 @@
     const actions = get('actions');
     actions.replaceChildren();
     if (!playable) return;
-    actions.append(button('Move', () => { inspecting = null; action = 'move'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
+    actions.append(button('Move', () => { inspecting = null; action = 'move'; status = 'Choose a highlighted square for ' + selected.name + '.'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
     for (const key of ['attack', ...selected.techniques]) {
       const skill = support[key];
       if (skill) {
@@ -711,7 +711,7 @@
     dialogueStep++;
     if (intro && dialogueStep >= currentDialogue().length) {
       intro = false;
-      status = 'Select an ally and choose a highlighted square.';
+      status = 'Select an ally, then choose Move, Attack, or a skill.';
       render();
       get('roster').firstElementChild.focus({ preventScroll: true });
       return;
