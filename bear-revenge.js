@@ -27,6 +27,7 @@
     heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
     hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
+    buttStomp: { name: 'Butt Stomp', range: () => 1, power: () => 2 },
     bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
     slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
     madRush: { name: 'Mad Rush', range: () => 3, power: () => 1.25 },
@@ -69,7 +70,7 @@
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot', 'arrowRain'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch', 'pray'], [6, 15, 3, 4]),
-      makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'bigSlap'], [15, 5, 5, 10], true),
+      makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'buttStomp', 'bigSlap'], [15, 5, 5, 10], true),
       makeUnit('ms', 'Ms Bear', 12, 'Elite', 15, 4, 'ms-bear', ['slap'], animalStats, true),
       ...[[13, 1], [16, 2], [13, 5], [15, 6]].map(([x, y], index) =>
         makeUnit('sambar' + index, 'Brother Sambar ' + (index + 1), 11 + index % 2, 'Elite', x, y, 'sambar-' + (index + 1), ['madRush'], animalStats, true)),
@@ -192,7 +193,8 @@
 
   async function fightMotion(unit, target, key, damage) {
     const [x, y] = offset(unit, target);
-    const heavy = ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
+    const stomp = key === 'buttStomp';
+    const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
     const ranged = unit.id === 'nyo' || key === 'multiShots';
     const bow = key === 'multiShots' ? document.createElement('span') : null;
@@ -205,7 +207,23 @@
     }
     const sign = x < 0 ? -1 : 1;
     const reach = (ranged ? -9 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
-    await animate(spriteFor(unit), [
+    if (stomp) {
+      const tile = tileFor(unit);
+      const height = Math.max(55, tile.getBoundingClientRect().height);
+      tile.style.zIndex = '18';
+      try {
+        await animate(spriteFor(unit), [
+          {transform:'none'},
+          {transform:translate(0, 5) + ' scale(1.1,.83)', offset:.16},
+          {transform:translate(x * .6, y * .6 - height) + ' rotate(-18deg)', offset:.45},
+          {transform:translate(x, y - 3) + ' scale(1.2,.75)', offset:.67},
+          {transform:translate(x, y - 3) + ' scale(1.14,.83)', offset:.79},
+          {transform:'none'},
+        ], 630);
+      } finally {
+        tile.style.zIndex = '';
+      }
+    } else await animate(spriteFor(unit), [
       {transform:'none'},
       {filter:charged ? 'brightness(1.65) drop-shadow(0 0 7px #ffc367)' : '', transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (heavy ? 22 : 9)) + 'deg)', offset:.36},
       {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (heavy ? 22 : 9)) + 'deg)', offset:.73},
@@ -304,7 +322,7 @@
       hits.push(amount);
     }
     const effects = [];
-    if (standing(target) && key === 'madRush' && unit.id === 'bro') {
+    if (standing(target) && (key === 'buttStomp' || (key === 'madRush' && unit.id === 'bro'))) {
       target.dazeTurns = Math.max(target.dazeTurns, 1);
       effects.push(target.name + ' is dazed for one turn.');
     }
@@ -415,7 +433,9 @@
   }
 
   async function animalAttack(enemy, allies) {
-    for (const key of [...enemy.techniques, 'attack']) {
+    const techniques = enemy.id === 'bro' && turn % 2 === 0 ?
+      ['madRush', 'bigSlap', 'buttStomp'] : enemy.techniques;
+    for (const key of [...techniques, 'attack']) {
       const target = allies.find(ally => canAttack(enemy, ally, key));
       if (target) return strike(enemy, target, key);
     }
