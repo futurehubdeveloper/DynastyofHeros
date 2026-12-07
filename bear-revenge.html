@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
-  <link rel="stylesheet" href="bear-revenge.css?v=battle-motion">
+  <link rel="stylesheet" href="tactics-hud.css?v=shared-menu">
+  <link rel="stylesheet" href="bear-revenge.css?v=shared-menu">
   <script defer src="village-battle.js"></script>
-  <script defer src="bear-revenge.js?v=battle-motion"></script>
+  <script defer src="bear-revenge.js?v=shared-menu"></script>
 </head>
 <body>
   <main>
@@ -24,15 +25,15 @@
       </div>
     </div>
     <aside class="battle-sidebar" aria-label="Battle controls and character information">
-      <section id="unit-info" class="unit-info">
-        <header><img id="unit-face" alt=""><div><small id="unit-rank"></small><h2 id="unit-name"></h2></div></header>
+      <section id="unit-info" class="unit-info unit-panel">
+        <header class="unit-head"><div class="portrait"><img id="unit-face" alt=""></div><div><small id="unit-rank"></small><h2 id="unit-name"></h2></div></header>
         <label>HP <span id="unit-hp-text"></span><meter id="unit-hp"></meter></label>
         <label>MP <span id="unit-mp-text"></span><meter id="unit-mp"></meter></label>
         <div class="unit-combat-stats"><span>ATK <b id="unit-atk"></b></span><span>DEF <b id="unit-def"></b></span></div>
         <p id="unit-effects"></p>
       </section>
       <nav id="roster" aria-label="Select an ally"></nav>
-      <div id="actions" aria-label="Battle actions"></div>
+      <div id="actions" class="commands" aria-label="Battle commands"></div>
       <button id="end-turn" type="button" hidden>End turn</button>
     </aside></div>
     <p id="battle-status" role="status"></p>

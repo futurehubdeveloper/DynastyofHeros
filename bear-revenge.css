@@ -184,22 +184,26 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
 
 .battle-layout { display:grid; grid-template-columns:minmax(0,1fr) 15rem; gap:.7rem; align-items:start; }
 .battle-sidebar { min-width:0; padding-top:.65rem; }
-.unit-info { padding:.8rem; border:1px solid #917554; border-radius:.35rem; background:linear-gradient(145deg,#312820,#211b17); }
-.unit-info header { display:flex; align-items:center; gap:.65rem; margin-bottom:.75rem; }
-.unit-info img { width:3rem; height:3.3rem; object-fit:contain; }
 .unit-info small { color:#dfbf86; text-transform:uppercase; font-size:.68rem; letter-spacing:.05em; }
-.unit-info h2 { margin:.12rem 0; font:bold 1.15rem Georgia,serif; }
 .unit-info label { display:flex; justify-content:space-between; flex-wrap:wrap; font-size:.8rem; margin-top:.4rem; }
 .unit-info meter { width:100%; height:.65rem; }
 #unit-mp::-webkit-meter-optimum-value { background:#6aade0; }
 .unit-combat-stats { display:flex; justify-content:space-between; margin-top:.55rem; font-size:.8rem; }
 #unit-effects { margin:.35rem 0 0; color:#e2c98d; font-size:.75rem; }
 #unit-effects:empty { display:none; }
-.battle-sidebar nav button, .battle-sidebar #actions button { font-size:.8rem; text-align:left; }
-.battle-sidebar #actions { display:grid; }
 .battle-hit, .battle-arrow { position:absolute; pointer-events:none; z-index:15; }
 .battle-hit { left:50%; top:-50%; transform:translateX(-50%); color:#fff2c6; font-weight:900; text-shadow:0 2px 3px #241709; }
 .battle-hit.heavy { color:#ffd083; font-size:1.25em; }
 .battle-arrow { left:50%; top:5%; width:1.35rem; height:.18rem; transform-origin:left; background:linear-gradient(90deg,#a66d3f,#fff0a8); }
 @media (min-width: 1050px) { main { max-width:94rem; } }
 @media (max-width: 1049px) { .battle-layout { grid-template-columns:minmax(0,1fr); } }
+
+:root { --gold:#e8c88c; --ivory:#fff2d5; }
+body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:var(--ivory); }
+.battle-sidebar .commands { width:100%; }
+.battle-sidebar .unit-head img { pointer-events:none; }
+.battle-sidebar .unit-info small { color:var(--gold); }
+.battle-sidebar #roster button { background:#282421; border-color:#947b54; }
+.battle-sidebar #roster button[aria-pressed="true"] { background:#73532d; border-color:#f6d18b; }
+.battle-sidebar #end-turn { background:#56402d; margin-top:.65rem; }
+.tile.move { background-color:#57b6d522; box-shadow:inset 0 0 0 1px #83dbec; }

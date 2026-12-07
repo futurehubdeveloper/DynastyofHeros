@@ -43,7 +43,7 @@
     defeat: [['bro', 'Fatty, you will pay for it now!'], ['than', 'Mama…']],
   };
   const tiles = [];
-  let units, selected, action, turn, intro, result, status, fallen, dialogueStep, briefingMode, busy, inspecting, animals;
+  let units, selected, action, turn, intro, result, status, fallen, dialogueStep, briefingMode, busy, inspecting, animals, skillsOpen;
 
   const standardStats = [10, 10, 5, 5];
   const animalStats = [10, 10, 10, 10];
@@ -81,7 +81,7 @@
     intro = true;
     result = '';
     dialogueStep = 0;
-    busy = animals = false;
+    busy = animals = skillsOpen = false;
     inspecting = null;
     status = 'Brother Bear rises and points at Nga Than. “Fatty, I found you!!!” Nga Than recoils.';
     openBriefing('mission');
@@ -359,6 +359,7 @@
 
   function select(unit) {
     selected = unit;
+    skillsOpen = false;
     inspecting = null;
     action = 'idle';
     status = unit.name + ' selected.';
@@ -460,6 +461,7 @@
     }
     if (!standing(selected)) selected = active(false)[0];
     action = 'idle';
+    skillsOpen = false;
     status = notes.join(' ') || 'The animals close in.';
     render();
   }
@@ -649,8 +651,11 @@
     const actions = get('actions');
     actions.replaceChildren();
     if (!playable) return;
-    actions.append(button('Move', () => { inspecting = null; action = 'move'; status = 'Choose a highlighted square for ' + selected.name + '.'; render(); }, selected.moved || Boolean(selected.dazeTurns), action === 'move'));
-    for (const key of ['attack', ...selected.techniques]) {
+    if (!skillsOpen) {
+      renderCommands(actions);
+      return;
+    }
+    for (const key of selected.techniques) {
       const skill = support[key];
       if (skill) {
         const disabled = !canSupport(selected, key);
@@ -674,11 +679,43 @@
       const label = skills[key].name + ' · ' + skills[key].range(selected) + ' tile range' + (cost(selected, key) ? ' · ' + cost(selected, key) + ' MP' : '');
       actions.append(button(label, () => { inspecting = null; action = key; if (key === 'arrowRain') status = 'Select an enemy within seven squares. Arrow Rain also hits enemies on adjacent squares.'; render(); }, selected.acted || Boolean(selected.dazeTurns) || selected.mp < cost(selected, key), action === key));
     }
-    actions.append(button('Defend', () => {
-      selected.defending = selected.acted = true;
-      status = selected.name + ' takes a defensive stance.';
+    actions.append(button('Back', () => {
+      skillsOpen = false;
+      action = 'idle';
       render();
-    }, selected.acted || Boolean(selected.dazeTurns)));
+    }));
+  }
+
+  function renderCommands(actions) {
+    const dazed = Boolean(selected.dazeTurns);
+    const spent = dazed || selected.acted;
+    actions.append(
+      button('Move', () => {
+        inspecting = null;
+        action = 'move';
+        status = 'Choose a highlighted square for ' + selected.name + '.';
+        render();
+      }, dazed || selected.moved, action === 'move'),
+      button('Attack', () => {
+        inspecting = null;
+        action = 'attack';
+        status = 'Choose a highlighted enemy to attack.';
+        render();
+      }, spent, action === 'attack'),
+      button('Skills', () => {
+        inspecting = null;
+        skillsOpen = true;
+        action = 'idle';
+        render();
+      }, spent || !selected.techniques.length),
+      button('Def', () => {
+        inspecting = null;
+        action = 'idle';
+        selected.defending = selected.acted = true;
+        status = selected.name + ' takes a defensive stance.';
+        render();
+      }, spent)
+    );
   }
 
   for (let y = 0; y < height; y++) {

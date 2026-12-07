@@ -1,0 +1,10 @@
+.unit-panel,.commands button,.objective,.outcome>div { background:linear-gradient(110deg,#171a20f2,#292020e8); color:var(--ivory); border:1px solid #ceae6f; box-shadow:0 3px 12px #100b0980; }
+.unit-panel { padding:clamp(8px,1vw,15px); border-radius:4px; }
+.unit-head { display:flex; gap:.6rem; align-items:center; }
+.unit-head h2 { font:600 clamp(.9rem,1.25vw,1.3rem)/1.1 Georgia,serif; margin:.15rem 0; }
+.portrait,.roster button { position:relative; overflow:hidden; background:linear-gradient(145deg,#473e2b,#201f23); }
+.portrait { flex:none; width:clamp(33px,4vw,60px); aspect-ratio:1; border-radius:50%; border:1px solid var(--gold); }
+.portrait img,.roster img { width:100%; height:auto; display:block; transform:scale(1.26); transform-origin:50% 18%; }
+.commands { display:grid; gap:3px; width:76%; margin-top:.7rem; pointer-events:auto; }
+.commands button { text-align:left; padding:.42rem .85rem; font:600 clamp(.8rem,1.1vw,1.15rem) Georgia,serif; }
+.commands button[aria-pressed="true"],.commands button:enabled:hover { background:linear-gradient(90deg,#976823,#73532de6); border-color:#f6d18b; }
