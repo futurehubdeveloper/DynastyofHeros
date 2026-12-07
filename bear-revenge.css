@@ -228,3 +228,5 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .effect-chop { rotate:-33deg; --effect-color:#fff0b0; }
 .effect-thrust { rotate:-15deg; --effect-color:#caf4ff; height:10%; }
 .skill-daze { position:absolute; bottom:104%; left:48%; color:#fff094; text-shadow:0 1px 6px #3f310f; pointer-events:none; z-index:5; }
+
+.unit-sprite.guarding { height:145%; }

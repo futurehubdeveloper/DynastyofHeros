@@ -571,6 +571,10 @@
     let art = unit.art;
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
+    if (!unit.enemy && unit.defending && !escaping && unit !== fallen) {
+      art = unit.art + '-defend';
+      sprite.classList.add('guarding');
+    }
     sprite.src = 'assets/game/bear-revenge/' + art + '.webp';
     sprite.alt = '';
     sprite.draggable = false;
@@ -583,9 +587,6 @@
     }
     if (unit.dazeTurns) cue(unit, 'skill-daze', '✦');
     if (unit.defending && !escaping && unit !== fallen) {
-      sprite.style.translate = (dx < 0 ? '3px' : '-3px') + ' 1px';
-      sprite.style.scale = (sprite.classList.contains('mirrored') ? '-1' : '1') + ' .86';
-      sprite.style.rotate = (dx < 0 ? '8deg' : '-8deg');
       const guard = document.createElement('span');
       guard.textContent = 'DEF';
       guard.setAttribute('aria-hidden', 'true');
