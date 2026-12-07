@@ -48,7 +48,7 @@
 
   const standardStats = [10, 10, 5, 5];
   const animalStats = [10, 10, 10, 10];
-  const animalGuard = new Set(['bro', 'ms', 'sambar0', 'sambar1']);
+  const animalGuard = new Set(['bro', 'ms', 'sambar0', 'sambar1', 'sambar2', 'sambar3']);
 
   function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
