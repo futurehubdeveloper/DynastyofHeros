@@ -48,6 +48,7 @@
 
   const standardStats = [10, 10, 5, 5];
   const animalStats = [10, 10, 10, 10];
+  const animalGuard = new Set(['bro', 'ms', 'sambar0', 'sambar1']);
 
   function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
@@ -519,6 +520,10 @@
     }
     for (const enemy of active(true)) {
       if (result) break;
+      if (enemy.defending) {
+        enemy.defending = false;
+        render();
+      }
       if (enemy.dazeTurns) {
         enemy.dazeTurns--;
         notes.push(enemy.name + ' loses its turn to daze.');
@@ -535,6 +540,11 @@
       }
       if (fallen === enemy) enemy.dazeTurns = 0;
       if (attack) notes.push(attack);
+      else if (animalGuard.has(enemy.id)) {
+        enemy.defending = enemy.acted = true;
+        notes.push(enemy.name + ' defends.');
+        render();
+      }
     }
     turn++;
     const heals = result ? [] : healPrayingTeam();
@@ -571,7 +581,7 @@
     let art = unit.art;
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
-    if (!unit.enemy && unit.defending && !escaping && unit !== fallen) {
+    if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
       art = unit.art + '-defend';
       sprite.classList.add('guarding');
     }
