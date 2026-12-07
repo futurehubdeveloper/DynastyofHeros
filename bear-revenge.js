@@ -110,38 +110,53 @@
   }
 
   function healPrayingTeam() {
-    let healed = 0;
+    const heals = [];
     for (const ally of active(false)) {
       if (ally.buffs.pray <= turn) continue;
       const amount = Math.min(support.pray.healing, ally.maxHp - ally.hp);
+      if (!amount) continue;
       ally.hp += amount;
-      healed += amount;
+      heals.push({ ally, amount });
     }
-    return healed;
+    return heals;
   }
+
+  const totalHealed = heals => heals.reduce((sum, {amount}) => sum + amount, 0);
+  const healingCues = heals => Promise.all(heals.map(({ally, amount}) =>
+    impactCue(ally, 'pray', '+' + amount + ' HP')));
 
   function rally(unit, key) {
     if (!canSupport(unit, key)) return;
-    const skill = support[key];
-    active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
-    unit.acted = true;
-    unit.mp -= skill.mana || 0;
-    status = unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for ' + skill.duration + ' turns.';
-    if (key === 'pray') {
-      const healed = healPrayingTeam();
-      if (healed) status += ' Pray restores ' + healed + ' HP across the team.';
-    }
-    render();
+    return duringMotion(async () => {
+      const skill = support[key];
+      await castMotion(unit, key);
+      active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
+      unit.acted = true;
+      unit.mp -= skill.mana || 0;
+      status = unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for ' + skill.duration + ' turns.';
+      const heals = key === 'pray' ? healPrayingTeam() : [];
+      if (heals.length) status += ' Pray restores ' + totalHealed(heals) + ' HP across the team.';
+      render();
+      const healing = new Map(heals.map(({ally, amount}) => [ally, amount]));
+      await Promise.all(active(false).map(ally => {
+        const amount = healing.get(ally);
+        return impactCue(ally, key, amount ? '+' + amount + ' HP' : skill.name);
+      }));
+    });
   }
 
   function patch(unit, target) {
-    const amount = Math.min(target.maxHp - target.hp, support.patch.healing);
-    target.hp += amount;
-    unit.mp -= support.patch.mana;
-    unit.acted = true;
-    action = 'idle';
-    status = unit.name + ' patches ' + target.name + ' and restores ' + amount + ' HP.';
-    render();
+    return duringMotion(async () => {
+      await castMotion(unit, 'patch');
+      const amount = Math.min(target.maxHp - target.hp, support.patch.healing);
+      target.hp += amount;
+      unit.mp -= support.patch.mana;
+      unit.acted = true;
+      action = 'idle';
+      status = unit.name + ' patches ' + target.name + ' and restores ' + amount + ' HP.';
+      render();
+      await impactCue(target, 'patch', '+' + amount + ' HP');
+    });
   }
 
   function rushLanding(unit, target) {
@@ -191,8 +206,49 @@
     await element.animate(frames, {duration, easing: 'ease-in-out'}).finished;
   }
 
+  function cue(unit, className, text = '') {
+    const marker = document.createElement('span');
+    marker.className = className;
+    marker.textContent = text;
+    marker.setAttribute('aria-hidden', 'true');
+    tileFor(unit).append(marker);
+    return marker;
+  }
+
+  function cueAnimation(element, frames, duration) {
+    if (!element?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return new Promise(resolve => setTimeout(resolve, Math.min(duration, 420)));
+    }
+    return animate(element, frames, duration);
+  }
+
+  async function impactCue(unit, kind, text = '') {
+    const effect = cue(unit, 'skill-impact effect-' + kind);
+    const label = text ? cue(unit, 'skill-impact-label', text) : null;
+    await cueAnimation(effect, [
+      { opacity:.45, transform:'translate(-50%, 30%) scale(.35)' },
+      { opacity:1, offset:.32 },
+      { opacity:.12, transform:'translate(-50%, 30%) scale(1.4)' },
+    ], 480);
+    effect.remove();
+    label?.remove();
+  }
+
+  async function castMotion(unit, key) {
+    const name = cue(unit, 'skill-caption', support[key].name);
+    const gestures = {
+      pray: [{transform:'none'}, {transform:'translateY(7px) rotate(-14deg) scale(1,.82)', offset:.53}, {transform:'none'}],
+      patch: [{transform:'translateY(-10px) rotate(-12deg)'}, {transform:'translateY(5px) rotate(13deg)', offset:.6}, {transform:'none'}],
+      valor: [{transform:'none'}, {transform:'translateY(-5px) scale(1.14,1.14)', offset:.52}, {transform:'none'}],
+      brave: [{transform:'none'}, {transform:'translateY(-13px) rotate(-8deg)', offset:.5}, {transform:'none'}],
+    };
+    await Promise.all([animate(spriteFor(unit), gestures[key], 540), impactCue(unit, key)]);
+    name.remove();
+  }
+
   async function fightMotion(unit, target, key, damage) {
     const [x, y] = offset(unit, target);
+    const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
     const stomp = key === 'buttStomp';
     const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
@@ -206,7 +262,9 @@
       tileFor(unit).append(bow);
     }
     const sign = x < 0 ? -1 : 1;
-    const reach = (ranged ? -9 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
+    const thrust = ['stab', 'poke'].includes(key);
+    const rush = ['madRush', 'shoulderBreak'].includes(key);
+    const reach = (ranged ? -9 : rush ? 41 : thrust ? 30 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
     if (stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
@@ -225,10 +283,10 @@
       }
     } else await animate(spriteFor(unit), [
       {transform:'none'},
-      {filter:charged ? 'brightness(1.65) drop-shadow(0 0 7px #ffc367)' : '', transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (heavy ? 22 : 9)) + 'deg)', offset:.36},
-      {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (heavy ? 22 : 9)) + 'deg)', offset:.73},
+      {filter:charged ? 'brightness(1.65) drop-shadow(0 0 7px #ffc367)' : '', transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.36},
+      {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.73},
       {transform:'none'},
-    ], charged ? 580 : heavy ? 350 : 220);
+    ], charged ? 580 : heavy ? 350 : thrust ? 165 : 240);
     if (ranged) {
       const arrow = document.createElement('span');
       arrow.className = 'battle-arrow';
@@ -239,15 +297,19 @@
       arrow.remove();
       bow?.remove();
     }
+    const kind = damage === null ? 'dodge' : stomp || rush ? 'shock' : charged ? 'power' :
+      ranged ? 'arrow' : thrust ? 'thrust' : heavy ? 'chop' : 'strike';
     const hit = document.createElement('span');
     hit.className = 'battle-hit' + (heavy ? ' heavy' : '');
     hit.textContent = damage === null ? 'DODGE' : '−' + damage;
     tileFor(target).append(hit);
     await Promise.all([
-      animate(hit, [{opacity:0}, {opacity:1, offset:.2}, {opacity:0, transform:'translate(-50%, -20px)'}], 320),
+      impactCue(target, kind),
+      cueAnimation(hit, [{opacity:0}, {opacity:1, offset:.2}, {opacity:0, transform:'translate(-50%, -20px)'}], 320),
       animate(spriteFor(target), [{transform:'none'}, {transform:translate(sign * (damage === null ? 18 : 8), damage === null ? -9 : -3), offset:.35}, {transform:'none'}], 220),
     ]);
     hit.remove();
+    name?.remove();
   }
 
   async function rainArrow(point, from, to, rotation, duration) {
@@ -264,6 +326,7 @@
 
   async function arrowRain(unit, center, critical) {
     const targets = active(!unit.enemy).filter(target => distance(center, target) <= 1);
+    const name = cue(unit, 'skill-caption', 'Arrow Rain');
     const sprite = spriteFor(unit);
     await animate(sprite, [{transform:'none'}, {transform:'translateY(-6px) rotate(-19deg)'}], 190);
     for (let i = 0; i < 3; i++) {
@@ -281,9 +344,11 @@
       return { hit, label: target.name + ' −' + amount + ' HP' };
     });
     await Promise.all(impacts.map(async ({hit}) => {
-      await animate(hit, [{opacity:1}, {opacity:0, transform:'translate(-50%, -20px)'}], 350);
+      await cueAnimation(hit, [{opacity:1}, {opacity:0, transform:'translate(-50%, -20px)'}], 350);
       hit.remove();
     }));
+    await impactCue(center, 'rain');
+    name.remove();
     if (!active(!unit.enemy).length) {
       result = unit.enemy ? 'defeat' : 'victory';
       dialogueStep = 0;
@@ -472,8 +537,8 @@
       if (attack) notes.push(attack);
     }
     turn++;
-    const healed = result ? 0 : healPrayingTeam();
-    if (healed) notes.push('Pray restores ' + healed + ' HP across the team.');
+    const heals = result ? [] : healPrayingTeam();
+    if (heals.length) notes.push('Pray restores ' + totalHealed(heals) + ' HP across the team.');
     for (const ally of active(false)) {
       ally.defending = false;
       ally.acted = false;
@@ -484,6 +549,7 @@
     skillsOpen = false;
     status = notes.join(' ') || 'The animals close in.';
     render();
+    if (heals.length) await healingCues(heals);
   }
 
   function button(label, listener, disabled = false, pressed = null) {
@@ -512,6 +578,10 @@
     const [dx, dy] = unit.heading;
     if (escaping || (dx && (unit.enemy ? dx > 0 : dx < 0))) sprite.classList.add('mirrored');
     tile.append(sprite);
+    for (const key of ['pray', 'valor', 'brave']) {
+      if (unit.buffs[key] > turn) cue(unit, 'skill-aura aura-' + key);
+    }
+    if (unit.dazeTurns) cue(unit, 'skill-daze', '✦');
     if (unit.defending && !escaping && unit !== fallen) {
       sprite.style.translate = (dx < 0 ? '3px' : '-3px') + ' 1px';
       sprite.style.scale = (sprite.classList.contains('mirrored') ? '-1' : '1') + ' .86';

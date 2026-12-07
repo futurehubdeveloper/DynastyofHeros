@@ -207,3 +207,24 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .battle-sidebar #roster button[aria-pressed="true"] { background:#73532d; border-color:#f6d18b; }
 .battle-sidebar #end-turn { background:#56402d; margin-top:.65rem; }
 .tile.move { background-color:#57b6d522; box-shadow:inset 0 0 0 1px #83dbec; }
+
+.skill-caption,.skill-impact-label { position:absolute; left:50%; transform:translateX(-50%); z-index:18; pointer-events:none; white-space:nowrap; }
+.skill-caption { bottom:110%; color:#fff0b6; background:#2b2217ef; border:1px solid #dfb66b; border-radius:.25rem; padding:.12rem .34rem; font:bold clamp(.55rem,1.05vw,.8rem) Georgia,serif; box-shadow:0 1px 5px #110e09; }
+.skill-impact-label { bottom:80%; color:#deffbd; font:bold .75rem system-ui; text-shadow:0 1px 4px #13250c,0 0 3px #13250c; }
+.skill-aura,.skill-impact { position:absolute; left:50%; bottom:11%; width:77%; height:34%; border:2px solid var(--effect-color,#ffe4ad); border-radius:50%; transform:translateX(-50%); pointer-events:none; }
+.skill-aura { z-index:1; box-shadow:0 0 6px var(--effect-color),inset 0 0 7px var(--effect-color); opacity:.85; }
+.aura-pray,.effect-pray,.effect-patch { --effect-color:#bcffa2; }
+.aura-valor,.effect-valor { --effect-color:#ffd16d; }
+.aura-brave,.effect-brave { --effect-color:#9ddaff; }
+.aura-valor { width:86%; height:40%; bottom:9%; }
+.aura-brave { width:94%; height:48%; bottom:6%; }
+.skill-impact { z-index:14; transform:translate(-50%,30%); box-shadow:0 0 12px var(--effect-color,#ffe4ad); }
+.effect-arrow,.effect-power { --effect-color:#ffd26a; bottom:49%; width:35%; height:32%; }
+.effect-power { width:63%; height:52%; border-width:3px; }
+.effect-rain { --effect-color:#b3edff; width:113%; height:51%; }
+.effect-dodge { --effect-color:#b8f6ff; border-style:dashed; }
+.effect-shock { --effect-color:#f7b366; width:105%; height:36%; border-width:3px; }
+.effect-chop,.effect-thrust { bottom:48%; width:58%; height:19%; border-width:0 0 4px; }
+.effect-chop { rotate:-33deg; --effect-color:#fff0b0; }
+.effect-thrust { rotate:-15deg; --effect-color:#caf4ff; height:10%; }
+.skill-daze { position:absolute; bottom:104%; left:48%; color:#fff094; text-shadow:0 1px 6px #3f310f; pointer-events:none; z-index:5; }
