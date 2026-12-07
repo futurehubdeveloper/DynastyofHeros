@@ -126,6 +126,8 @@
   const healingCues = heals => Promise.all(heals.map(({ally, amount}) =>
     impactCue(ally, 'pray', '+' + amount + ' HP')));
 
+  const battleCries = { valor: 'BATTLE!', brave: 'STAND STRONG!' };
+
   function rally(unit, key) {
     if (!canSupport(unit, key)) return;
     return duringMotion(async () => {
@@ -134,14 +136,15 @@
       active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
       unit.acted = true;
       unit.mp -= skill.mana || 0;
-      status = unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for ' + skill.duration + ' turns.';
+      const cry = battleCries[key];
+      status = (cry ? '“' + cry + '” ' : '') + unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for ' + skill.duration + ' turns.';
       const heals = key === 'pray' ? healPrayingTeam() : [];
       if (heals.length) status += ' Pray restores ' + totalHealed(heals) + ' HP across the team.';
       render();
       const healing = new Map(heals.map(({ally, amount}) => [ally, amount]));
       await Promise.all(active(false).map(ally => {
         const amount = healing.get(ally);
-        return impactCue(ally, key, amount ? '+' + amount + ' HP' : skill.name);
+        return cry ? shieldCue(ally, key) : impactCue(ally, key, amount ? '+' + amount + ' HP' : skill.name);
       }));
     });
   }
@@ -235,13 +238,51 @@
     label?.remove();
   }
 
+  async function shieldCue(unit, key) {
+    const shield = cue(unit, 'war-cry-shield shield-' + key);
+    await Promise.all([
+      cueAnimation(shield, [
+        {opacity:.25, transform:'translate(-50%, 8px) scale(.65)'},
+        {opacity:1, offset:.3},
+        {opacity:0, transform:'translate(-50%, -22px) scale(1.1)'},
+      ], 500),
+      impactCue(unit, key),
+    ]);
+    shield.remove();
+  }
+
+  async function warCry(unit, key) {
+    const sprite = spriteFor(unit);
+    const original = sprite?.src;
+    const name = cue(unit, 'skill-caption', support[key].name);
+    const shout = cue(unit, 'war-cry-shout', battleCries[key]);
+    const wave = cue(unit, 'war-cry-wave wave-' + key);
+    if (sprite) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
+    try {
+      await Promise.all([
+        animate(sprite, [
+          {transform:'none'}, {transform:'translateY(2px) scale(.96)', offset:.19},
+          {transform:'translateY(-6px) scale(1.08,1.13)', offset:.44}, {transform:'none'},
+        ], 840),
+        cueAnimation(wave, [
+          {opacity:.9, transform:'translateX(-50%) scale(.3)'}, {opacity:.75, offset:.42},
+          {opacity:0, transform:'translateX(-50%) scale(2.45)'},
+        ], 840),
+      ]);
+    } finally {
+      if (sprite) sprite.src = original;
+      name.remove();
+      shout.remove();
+      wave.remove();
+    }
+  }
+
   async function castMotion(unit, key) {
+    if (battleCries[key]) return warCry(unit, key);
     const name = cue(unit, 'skill-caption', support[key].name);
     const gestures = {
       pray: [{transform:'none'}, {transform:'translateY(7px) rotate(-14deg) scale(1,.82)', offset:.53}, {transform:'none'}],
       patch: [{transform:'translateY(-10px) rotate(-12deg)'}, {transform:'translateY(5px) rotate(13deg)', offset:.6}, {transform:'none'}],
-      valor: [{transform:'none'}, {transform:'translateY(-5px) scale(1.14,1.14)', offset:.52}, {transform:'none'}],
-      brave: [{transform:'none'}, {transform:'translateY(-13px) rotate(-8deg)', offset:.5}, {transform:'none'}],
     };
     await Promise.all([animate(spriteFor(unit), gestures[key], 540), impactCue(unit, key)]);
     name.remove();
@@ -784,6 +825,8 @@
       if (terrain === 'puddle') tile.dataset.terrainVariant = (x + 2 * y) % 3;
       tile.classList.toggle('selected', Boolean(playable && unit && unit === selected));
       tile.classList.toggle('boss', unit?.id === 'bro');
+      tile.classList.toggle('has-valor', Boolean(unit && unit.buffs.valor > turn));
+      tile.classList.toggle('has-brave', Boolean(unit && unit.buffs.brave > turn));
       tile.style.setProperty('--unit-layer', y + 1);
       tile.classList.toggle('fallen', Boolean(unit && unit === fallen));
       tile.title = unit ? unit.name + ' · ' + unit.hp + ' HP' + (unit.dazeTurns ? ' · Dazed' : '') + (target ? ' · ' + damage(selected, unit, action) * (skills[action].strikes || 1) + ' forecast damage' : '') + (healTarget ? ' · Patch +' + Math.min(unit.maxHp - unit.hp, support.patch.healing) + ' HP' : '') + (terrain === 'puddle' ? ' · ' + terrainLabel : '') + (fallen ? unit === fallen ? ' · Slipped' : ' · Surprised' : '') : terrainLabel;

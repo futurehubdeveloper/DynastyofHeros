@@ -232,3 +232,13 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .unit-sprite.guarding { height:145%; }
 
 .boss .unit-sprite.guarding { height:175%; }
+
+.war-cry-shout { position:absolute; bottom:155%; left:50%; transform:translateX(-50%); z-index:19; pointer-events:none; white-space:nowrap; color:#fff1bb; text-shadow:1px 2px 3px #301a12,-1px -1px 2px #301a12; font:900 clamp(.65rem,1.35vw,1.12rem) Georgia,serif; }
+.war-cry-wave { position:absolute; left:50%; bottom:10%; width:94%; height:46%; border-radius:50%; border:3px solid var(--cry,#ffda79); transform:translateX(-50%); box-shadow:0 0 15px var(--cry,#ffda79),inset 0 0 8px var(--cry,#ffda79); z-index:12; pointer-events:none; }
+.wave-brave { --cry:#9bd8ff; }
+.war-cry-shield { position:absolute; left:50%; bottom:60%; width:1.2rem; height:1.37rem; transform:translateX(-50%); background:#9ce4ff; clip-path:polygon(50% 0,100% 18%,90% 64%,50% 100%,10% 64%,0 18%); z-index:17; pointer-events:none; }
+.war-cry-shield::before { content:''; position:absolute; inset:2px; background:linear-gradient(135deg,#a8eff585,#1578ad); clip-path:inherit; }
+.shield-brave { background:#c6e8ff; }
+.has-valor .unit-sprite { filter:drop-shadow(0 0 6px #ffda80) drop-shadow(0 2px 2px #20170d); }
+.has-brave .unit-sprite { filter:drop-shadow(0 0 6px #8ccfff) drop-shadow(0 2px 2px #20170d); }
+.has-valor.has-brave .unit-sprite { filter:drop-shadow(0 0 5px #ffda80) drop-shadow(0 0 4px #8ccfff); }
