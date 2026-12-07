@@ -247,6 +247,52 @@
     name.remove();
   }
 
+  const bearFrameCounts = { slap: 12, rush: 8, impact: 10, stomp: 12 };
+  const bearFrameLoads = new Map();
+
+  function loadBearFrames(clip, url) {
+    if (!bearFrameLoads.has(clip)) {
+      const image = new Image();
+      image.src = url;
+      bearFrameLoads.set(clip, image.decode().then(() => true, () => false));
+    }
+    return bearFrameLoads.get(clip);
+  }
+
+  async function playBearFrames(unit, clip, movement, duration) {
+    const sprite = spriteFor(unit);
+    if (unit.id !== 'bro' || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const url = 'assets/game/bear-revenge/model-' + clip + '.webp';
+    if (!await loadBearFrames(clip, url)) return false;
+    const tile = tileFor(unit);
+    const actor = document.createElement('span');
+    const count = bearFrameCounts[clip];
+    actor.setAttribute('aria-hidden', 'true');
+    actor.className = 'unit-sprite';
+    actor.style.cssText = 'height:216%;width:auto;aspect-ratio:1;left:50%;bottom:-12%;translate:-50% 0;' +
+      'background:no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '");';
+    actor.style.scale = sprite.classList.contains('mirrored') ? '1 1' : '-1 1';
+    const layer = tile.style.zIndex;
+    tile.style.zIndex = '18';
+    sprite.style.visibility = 'hidden';
+    tile.append(actor);
+    const frames = Array.from({length:count}, (_, i) => {
+      const position = i / (count - 1);
+      return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
+    });
+    try {
+      await Promise.all([
+        actor.animate(frames, {duration, easing:'linear'}).finished,
+        animate(actor, movement, duration),
+      ]);
+    } finally {
+      actor.remove();
+      sprite.style.visibility = '';
+      tile.style.zIndex = layer;
+    }
+    return true;
+  }
+
   async function fightMotion(unit, target, key, damage) {
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
@@ -266,7 +312,16 @@
     const thrust = ['stab', 'poke'].includes(key);
     const rush = ['madRush', 'shoulderBreak'].includes(key);
     const reach = (ranged ? -9 : rush ? 41 : thrust ? 30 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
-    if (stomp) {
+    const bearClip = { bigSlap: 'slap', madRush: 'impact', buttStomp: 'stomp' }[key];
+    const bearMotion = stomp ? [
+      {transform:'none'}, {transform:translate(x * .5, y * .5), offset:.35},
+      {transform:translate(x, y), offset:.59}, {transform:translate(x, y), offset:.87},
+      {transform:'none'},
+    ] : [
+      {transform:'none'}, {transform:translate(x * .42, y * .42), offset:.58}, {transform:'none'},
+    ];
+    const played = bearClip && await playBearFrames(unit, bearClip, bearMotion, stomp ? 780 : 560);
+    if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
       tile.style.zIndex = '18';
@@ -282,7 +337,7 @@
       } finally {
         tile.style.zIndex = '';
       }
-    } else await animate(spriteFor(unit), [
+    } else if (!played) await animate(spriteFor(unit), [
       {transform:'none'},
       {filter:charged ? 'brightness(1.65) drop-shadow(0 0 7px #ffc367)' : '', transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.36},
       {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.73},
@@ -424,10 +479,13 @@
       const [x, y] = offset(unit, step);
       const sprite = spriteFor(unit);
       if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
-      await animate(sprite, [
+      const travel = [
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
         {transform:translate(x, y)},
-      ], rush ? 105 : 175);
+      ];
+      if (!(rush && await playBearFrames(unit, 'rush', travel, 195))) {
+        await animate(sprite, travel, rush ? 105 : 175);
+      }
       Object.assign(unit, step);
       render();
       if (puddles.has(squareKey(unit.x, unit.y)) && Math.random() < 0.10) {
