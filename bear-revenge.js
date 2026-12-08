@@ -255,7 +255,9 @@
   }
 
   const cheerPose = new Image();
-  const kyanCheerClip = 'kyan-forward-cheer';
+  const kyanCheerClip = 'kyan-rig-cheer';
+  const kyanChopClip = 'kyan-rig-big_chop';
+  const kyanPokeClip = 'kyan-rig-light_poke';
 
   async function warCry(unit, key) {
     const sprite = spriteFor(unit);
@@ -311,15 +313,15 @@
   }
 
   const modelFrameCounts = {
-    [kyanCheerClip]: 16,
+    [kyanCheerClip]: 13, [kyanChopClip]: 13, [kyanPokeClip]: 13,
     slap: 12, rush: 8, impact: 10, stomp: 12,
-    'kan-slash': 12, 'kyan-slash': 12, 'kyan-chop': 12, 'htoo-stab': 12, 'htoo-shot': 12,
+    'kan-slash': 12, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-slash', chop:'kan-slash' },
-    kyan: { attack:'kyan-slash', chop:'kyan-chop' },
+    kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
     htoo: { stab:'htoo-stab', multiShots:'htoo-shot' },
     nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
@@ -371,7 +373,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = (walkFrames || clip === kyanCheerClip) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = (walkFrames || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -424,7 +426,7 @@
     const played = volleyContinues || (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        charged || key === 'rapidShot' ? 660 : 390));
+        charged || key === 'rapidShot' ? 660 : unit.id === 'kyan' ? 540 : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
@@ -750,7 +752,7 @@
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
-      art = unit.art + '-defend';
+      art = unit.id === 'kyan' ? 'kyan-rig-def' : unit.art + '-defend';
       sprite.classList.add('guarding');
     }
     sprite.src = 'assets/game/bear-revenge/' + art + '.webp';
@@ -1001,7 +1003,7 @@
     briefing.close();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
-      loadModelFrames(kyanCheerClip);
+      for (const clip of [kyanCheerClip, kyanChopClip, kyanPokeClip]) loadModelFrames(clip);
     }
     renderDialogue();
     if (!talk.hidden) get('talk-next').focus({ preventScroll: true });
