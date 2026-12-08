@@ -54,7 +54,6 @@ const VillageOpening = (() => {
     if(!assets) assets=Promise.allSettled([
       ...scenes.map(s=>picture(s.id,'assets/game/village-opening/'+s.id+'.webp')),
       picture('glance','assets/game/village-opening/kan-look-downhill.webp?v=eyes-down-trail'),
-      ...hutKanSheets.map(key=>picture(key,'assets/game/village-opening/'+key+'.webp')),
       ...['general','tint','pyae'].map(id=>picture('wood-work-'+id,
         'assets/game/village-opening/wood-work-'+id+'-fallback.webp')),
       ...['general','tint','pyae','guard'].map(id=>picture(id,'assets/game/village/'+id+'.webp')),
@@ -113,7 +112,6 @@ const VillageOpening = (() => {
     shadow(a.x,a.y+1,a.h*.18);
     if(a.logs)logs(a);
     if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.12,a.turnWidth);return;}
-    if(a.id==='kan' && part===1 && hutKanReady()){drawHutKan(a);return;}
     const kneel=a.gather||0;
     const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
@@ -191,32 +189,6 @@ const VillageOpening = (() => {
     }
     return units;
   }
-  const hutKanSheets=['kan8-style-walk','kan8-style-turn','kan8-style-pickup-a','kan8-style-pickup-b'];
-  const hutKanReady=()=>hutKanSheets.every(key=>imgs[key]);
-  // Pickup atlas coordinates of the skinned right hand, sampled with each pose.
-  const hutKanHands=[[0.4309,0.6701],[0.4337,0.6706],[0.4412,0.679],[0.4521,0.6954],[0.4646,0.7187],[0.4768,0.7486],[0.487,0.7893],[0.4941,0.8279],[0.4981,0.8549],[0.499,0.8621],[0.4996,0.862],[0.5012,0.862],[0.5037,0.8616],[0.5069,0.8608],[0.5108,0.8593],[0.5149,0.8568],[0.5192,0.8532],[0.5234,0.8484],[0.5272,0.8424],[0.5305,0.8354],[0.5331,0.8276],[0.535,0.8193],[0.5361,0.8108],[0.5365,0.8027],[0.5364,0.7952],[0.5359,0.7888],[0.5353,0.7837],[0.5349,0.7803],[0.5346,0.7788],[0.5346,0.7788],[0.5346,0.7788],[0.5351,0.782],[0.5361,0.7907],[0.5365,0.8033],[0.5352,0.8179],[0.5317,0.8323],[0.526,0.8446],[0.5188,0.8536],[0.5113,0.859],[0.5048,0.8614],[0.5004,0.862],[0.499,0.8621],[0.499,0.8621],[0.4991,0.8621],[0.5001,0.862],[0.5021,0.8619],[0.5049,0.8614],[0.5084,0.8603],[0.5124,0.8584],[0.5167,0.8555],[0.5209,0.8514],[0.525,0.8461],[0.5286,0.8397],[0.5317,0.8323],[0.534,0.8243],[0.5355,0.8159],[0.5363,0.8075],[0.5365,0.7996],[0.5362,0.7925],[0.5357,0.7866],[0.5351,0.7821],[0.5347,0.7794],[0.5346,0.7788],[0.5346,0.7788],[0.5339,0.7743],[0.5304,0.7578],[0.5225,0.7347],[0.5089,0.7113],[0.4904,0.6971],[0.4695,0.6853],[0.4501,0.6755],[0.4362,0.6699],[0.4309,0.6701]];
-  const hutKanSize=h=>h*1.22;
-  const hutKanFloor=136/144;
-  function hutPickupFrame(t){return Math.round(clamp(t-28.55,0,6)*12);}
-  function hutKanGrip(frame,x,y,h){
-    const [u,v]=hutKanHands[frame],size=hutKanSize(h);
-    return [x+(u-.5)*size,y+(v-hutKanFloor)*size];
-  }
-  function drawHutKan(a){
-    let sheet=0,frame=(a.face===1?13:0)+(a.speed?1+Math.floor(((a.cycles%1+1)%1)*12):0);
-    if(a.pivot){
-      sheet=1;
-      frame=Math.round((a.pivot.reverse?1-a.pivot.phase:a.pivot.phase)*16);
-    } else if(a.packing){
-      const pickup=hutPickupFrame(clock);
-      sheet=pickup<37?2:3;
-      frame=pickup<37?pickup:pickup-37;
-      a.grip=hutKanGrip(pickup,a.x,a.y,a.h);
-    }
-    const tile=216,size=hutKanSize(a.h);
-    ctx.drawImage(imgs[hutKanSheets[sheet]],frame%8*tile,Math.floor(frame/8)*tile,tile,tile,
-      a.x-size/2,a.y-size*hutKanFloor,size,size);
-  }
   const wall={x:830,y:294,height:117};
   const bundleTimes=[[29.3,30.9],[32.1,33.7]];
   function packPose(lift,bundle){return poseFor('trail-kan-pack','pack',0,0,0,undefined,0,lift,bundle);}
@@ -231,17 +203,11 @@ const VillageOpening = (() => {
     const toWall=approach(t,25.75,28.55),back=approach(t,34.6,37.8);
     const atWall=toWall-back,kx=lerp(862,wall.x,atWall),ky=lerp(548,wall.y,atWall);
     // Plant the feet before picking up the bags. A short pivot turns Mg Kan
-    // toward them before the arm bends; don't snap-flip the body mid-reach.
+    // toward them before the arm bends, using the original pose at full width.
     const facingBags=t>=28.20 && t<37.85, facingExit=t>=55.15;
     const kan=actor('kan','kan',lerp(kx,1183,leave),lerp(ky,316,leave),lerp(lerp(131,wall.height,atWall),93,leave),
       facingBags||facingExit?1:-1,237*(toWall+back)+460*leave,
       t>25.75&&t<28.55||t>34.6&&t<37.8||leave>0);
-    const turnToBags=progress(t,27.75,28.55);
-    const turnToFamily=progress(t,37.45,38.25);
-    const turnToExit=progress(t,54.75,55.55);
-    if(turnToBags>0 && turnToBags<1)kan.pivot={phase:turnToBags,reverse:false};
-    else if(turnToFamily>0 && turnToFamily<1)kan.pivot={phase:turnToFamily,reverse:true};
-    else if(turnToExit>0 && turnToExit<1)kan.pivot={phase:turnToExit,reverse:false};
     const bend=approach(t,28.55,29.18)*(1-approach(t,33.95,34.55));
     if(bend){kan.gather=bend;kan.packing=packingAt(t);kan.action='gather-pasoe';}
     const pyaeMove=approach(t,48.5,50.5);
@@ -281,25 +247,7 @@ const VillageOpening = (() => {
     const fill=ctx.createLinearGradient(-12,0,12,0);fill.addColorStop(0,'#97703b');fill.addColorStop(.45,'#edd6a1');fill.addColorStop(1,'#ad864c');
     ctx.fillStyle=fill;ctx.fill();ctx.stroke();ctx.strokeStyle='#795324';ctx.beginPath();ctx.moveTo(-5,-21);ctx.lineTo(5,-21);ctx.stroke();ctx.restore();
   }
-  function drawHutKanBags(t,holder){
-    for(const [i,[take,stored]] of bundleTimes.entries()){
-      if(t>=stored || Boolean(holder)!==(t>=take))continue;
-      const [x,top]=hutKanGrip(hutPickupFrame(take),wall.x,wall.y,wall.height);
-      const shift=i*13;
-      const drop=wall.y-top;
-      if(!holder){
-        shadow(x+shift,wall.y+1,drop*.6);
-        pouch(x+shift,wall.y,drop*29/22);
-      } else if(holder.grip){
-        const [hx,hy]=holder.grip;
-        ctx.save();ctx.globalAlpha=1-approach(t,stored-.22,stored);
-        pouch(hx+shift*(1-approach(t,take,take+.22)),hy+drop,drop*29/22);
-        ctx.restore();
-      }
-    }
-  }
   function drawBundles(t,holder){
-    if(hutKanReady()){drawHutKanBags(t,holder);return;}
     const scale=wall.height*.72;
     for(const [i,[take,stored]] of bundleTimes.entries()){
       if(t>=stored || Boolean(holder)!==(t>=take))continue;
