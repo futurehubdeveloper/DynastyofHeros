@@ -259,11 +259,17 @@
     const wave = cue(unit, 'war-cry-wave wave-' + key);
     if (sprite) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
     try {
+      const gesture = [
+        {transform:'none'}, {transform:'translateY(2px) scale(.96)', offset:.19},
+        {transform:'translateY(-6px) scale(1.08,1.13)', offset:.44}, {transform:'none'},
+      ];
+      const pose = async () => {
+        if (unit.id === 'kyan' && key === 'brave' && await playModelFrames(unit, 'kyan-cheer',
+            [{transform:'none'}, {transform:'none'}], 840)) return;
+        await animate(sprite, gesture, 840);
+      };
       await Promise.all([
-        animate(sprite, [
-          {transform:'none'}, {transform:'translateY(2px) scale(.96)', offset:.19},
-          {transform:'translateY(-6px) scale(1.08,1.13)', offset:.44}, {transform:'none'},
-        ], 840),
+        pose(),
         cueAnimation(wave, [
           {opacity:.9, transform:'translateX(-50%) scale(.3)'}, {opacity:.75, offset:.42},
           {opacity:0, transform:'translateX(-50%) scale(2.45)'},
@@ -295,19 +301,20 @@
 
   const modelFrameCounts = {
     slap: 12, rush: 8, impact: 10, stomp: 12,
-    'kan-slash': 12, 'kan-walk': 10, 'htoo-stab': 12, 'htoo-shot': 12,
+    'kan-slash': 12, 'kan-walk': 10, 'kyan-slash': 12, 'kyan-chop': 12, 'kyan-cheer': 14, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-slash', chop:'kan-slash' },
+    kyan: { attack:'kyan-slash', chop:'kyan-chop' },
     htoo: { stab:'htoo-stab', multiShots:'htoo-shot' },
     nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const modelFrameLoads = new Map();
   let skillModels;
-  const loadSkillModels = () => skillModels ||= import('./bear-skill-models.js?v=live-rigs').catch(() => null);
+  const loadSkillModels = () => skillModels ||= import('./bear-skill-models.js?v=kyan-clips').catch(() => null);
 
   function loadModelFrames(clip, url) {
     if (!modelFrameLoads.has(clip)) {
