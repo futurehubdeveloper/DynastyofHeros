@@ -305,7 +305,7 @@
 
   const modelFrameCounts = {
     slap: 12, rush: 8, impact: 10, stomp: 12,
-    'kan-slash': 12, 'kan-walk': 10, 'kyan-slash': 12, 'kyan-chop': 12, 'kyan-cheer': 14, 'htoo-stab': 12, 'htoo-shot': 12,
+    'kan-slash': 12, 'kyan-slash': 12, 'kyan-chop': 12, 'kyan-cheer': 14, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
@@ -316,11 +316,19 @@
     nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
+  const walkFrameCounts = {
+    'kan-walk': 10, 'kyan-walk': 11, 'htoo-walk': 11, 'nyo-walk': 11,
+    'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
+  };
   const modelFrameLoads = new Map();
   let skillModels;
   const loadSkillModels = () => skillModels ||= import('./bear-skill-models.js?v=kyan-clips').catch(() => null);
 
-  function loadModelFrames(clip, url) {
+  function modelFrameUrl(clip) {
+    return 'assets/game/bear-revenge/model-' + clip + '.webp';
+  }
+
+  function loadModelFrames(clip, url = modelFrameUrl(clip)) {
     if (!modelFrameLoads.has(clip)) {
       const image = new Image();
       image.src = url;
@@ -331,11 +339,12 @@
 
   async function playModelFrames(unit, clip, movement, duration) {
     const sprite = spriteFor(unit);
-    if (!modelFrameCounts[clip] || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    const url = 'assets/game/bear-revenge/model-' + clip + '.webp';
+    const walkFrames = walkFrameCounts[clip];
+    const count = walkFrames || modelFrameCounts[clip];
+    if (!count || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const url = modelFrameUrl(clip);
     const tile = tileFor(unit);
     const actor = document.createElement('span');
-    const count = modelFrameCounts[clip];
     actor.setAttribute('aria-hidden', 'true');
     actor.className = 'unit-sprite';
     actor.style.cssText = 'height:216%;width:auto;aspect-ratio:1;left:50%;bottom:-12%;translate:-50% 0;';
@@ -345,6 +354,7 @@
       actor.style.height = '175%';
       actor.style.bottom = '2%';
     }
+    if (walkFrames && clip !== 'kan-walk') actor.style.bottom = unit.id === 'bro' ? '-5%' : '-3%';
     const layer = tile.style.zIndex;
     tile.style.zIndex = '18';
     tile.append(actor);
@@ -353,7 +363,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = walkFrames ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -571,8 +581,11 @@
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
         {transform:translate(x, y)},
       ];
-      const pathClip = rush && unit.id === 'bro' ? 'rush' : unit.id === 'kan' ? 'kan-walk' : null;
-      if (!(pathClip && await playModelFrames(unit, pathClip, travel, rush ? 195 : 255))) {
+      const walkClip = unit.id + '-walk';
+      const walk = [{transform:'none'}, {transform:translate(x, y)}];
+      const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
+        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : 420);
+      if (!played) {
         await animate(sprite, travel, rush ? 105 : 175);
       }
       Object.assign(unit, step);
@@ -977,6 +990,9 @@
   }
   get('start').addEventListener('click', () => {
     briefing.close();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
+    }
     renderDialogue();
     if (!talk.hidden) get('talk-next').focus({ preventScroll: true });
   });
