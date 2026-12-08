@@ -306,6 +306,8 @@
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const modelFrameLoads = new Map();
+  let skillModels;
+  const loadSkillModels = () => skillModels ||= import('./bear-skill-models.js?v=live-rigs').catch(() => null);
 
   function loadModelFrames(clip, url) {
     if (!modelFrameLoads.has(clip)) {
@@ -320,14 +322,12 @@
     const sprite = spriteFor(unit);
     if (!modelFrameCounts[clip] || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const url = 'assets/game/bear-revenge/model-' + clip + '.webp';
-    if (!await loadModelFrames(clip, url)) return false;
     const tile = tileFor(unit);
     const actor = document.createElement('span');
     const count = modelFrameCounts[clip];
     actor.setAttribute('aria-hidden', 'true');
     actor.className = 'unit-sprite';
-    actor.style.cssText = 'height:216%;width:auto;aspect-ratio:1;left:50%;bottom:-12%;translate:-50% 0;' +
-      'background:no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '");';
+    actor.style.cssText = 'height:216%;width:auto;aspect-ratio:1;left:50%;bottom:-12%;translate:-50% 0;';
     const flipModel = (unit.id === 'bro') !== sprite.classList.contains('mirrored');
     actor.style.scale = flipModel ? '-1 1' : '1 1';
     if (unit.id !== 'bro') {
@@ -336,13 +336,21 @@
     }
     const layer = tile.style.zIndex;
     tile.style.zIndex = '18';
-    sprite.style.visibility = 'hidden';
     tile.append(actor);
     const frames = Array.from({length:count}, (_, i) => {
       const position = i / (count - 1);
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
+      const runtime = await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      if (runtime) {
+        const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
+        if (played) return true;
+        sprite.style.visibility = '';
+      }
+      if (!await loadModelFrames(clip, url)) return false;
+      sprite.style.visibility = 'hidden';
+      actor.style.background = 'no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '")';
       await Promise.all([
         actor.animate(frames, {duration, easing:'linear'}).finished,
         animate(actor, movement, duration),
@@ -979,6 +987,9 @@
     dialogueStep++;
     if (intro && dialogueStep >= currentDialogue().length) {
       intro = false;
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        loadSkillModels().then(runtime => runtime?.preload('stomp'));
+      }
       status = 'Select an ally, then choose Move, Attack, or a skill.';
       render();
       get('roster').firstElementChild.focus({ preventScroll: true });
