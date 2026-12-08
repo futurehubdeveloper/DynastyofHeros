@@ -348,7 +348,7 @@
     return modelFrameLoads.get(clip);
   }
 
-  async function playModelFrames(unit, clip, movement, duration) {
+  async function playModelFrames(unit, clip, movement, duration, reverse = false) {
     const sprite = spriteFor(unit);
     const walkFrames = walkFrameCounts[clip];
     const count = walkFrames || modelFrameCounts[clip];
@@ -376,7 +376,8 @@
     tile.append(actor);
     const frames = Array.from({length:count}, (_, i) => {
       const position = i / (count - 1);
-      return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
+      const frame = reverse ? 1 - position : position;
+      return { backgroundPositionX: frame * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
       const runtime = (walkFrames || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
@@ -540,6 +541,7 @@
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    if (unit.id === 'kyan' && dx) unit.enemyFacing = Math.sign(dx);
     if (target.buffs.pray > turn && Math.random() < support.pray.dodge) {
       render();
       await fightMotion(unit, target, key, null);
@@ -587,20 +589,31 @@
       (anyCritical ? ' (critical hit)' : '') + (target.hp ? '.' : ' and defeats them.') + (effects.length ? ' ' + effects.join(' ') : '');
   }
 
+  function kyanFacingEnemy(unit) {
+    const foe = active(true).reduce((nearest, enemy) =>
+      !nearest || distance(unit, enemy) < distance(unit, nearest) ? enemy : nearest, null);
+    return (foe && Math.sign(foe.x - unit.x)) || unit.enemyFacing || 1;
+  }
+
   async function move(unit, route, rush = false) {
     unit.moved = true;
+    const isKyan = unit.id === 'kyan';
+    if (isKyan) unit.enemyFacing = kyanFacingEnemy(unit);
     for (const step of route.path) {
       const [x, y] = offset(unit, step);
       const sprite = spriteFor(unit);
-      if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
+      if (sprite && isKyan) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
+      else if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
       const travel = [
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
         {transform:translate(x, y)},
       ];
-      const walkClip = unit.id === 'kyan' ? (x ? kyanRigWalk : kyanRigDepth) : unit.id + '-walk';
+      const columnStep = step.x - unit.x;
+      const walkClip = isKyan ? (columnStep ? kyanRigWalk : kyanRigDepth) : unit.id + '-walk';
+      const backstep = isKyan && columnStep * unit.enemyFacing < 0;
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
-        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : 420);
+        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420, backstep);
       if (!played) {
         await animate(sprite, travel, rush ? 105 : 175);
       }
@@ -767,7 +780,9 @@
     sprite.draggable = false;
     tile.classList.add('occupied');
     const [dx, dy] = unit.heading;
-    if (escaping || (dx && (unit.enemy ? dx > 0 : dx < 0))) sprite.classList.add('mirrored');
+    const mirrored = unit.id === 'kyan' ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
+      dx && (unit.enemy ? dx > 0 : dx < 0);
+    if (escaping || mirrored) sprite.classList.add('mirrored');
     tile.append(sprite);
     for (const key of ['pray', 'valor', 'brave']) {
       if (unit.buffs[key] > turn) cue(unit, 'skill-aura aura-' + key);
