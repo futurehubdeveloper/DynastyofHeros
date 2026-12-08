@@ -259,8 +259,8 @@
   const kyanRigDepth = 'kyan-rig-sidestep_enemy_facing';
   const kyanRigLayout = 'height:175%;width:auto;aspect-ratio:1;left:50%;bottom:2%;translate:-50% 0;';
   const kyanCheerClip = 'kyan-rig-approved-cheer';
-  const kyanChopClip = 'kyan-rig-big_chop';
-  const kyanPokeClip = 'kyan-rig-light_poke';
+  const kyanChopClip = 'kyan-rig-approved-big-chop';
+  const kyanPokeClip = 'kyan-rig-approved-light-poke';
 
   async function warCry(unit, key) {
     const sprite = spriteFor(unit);
@@ -772,7 +772,7 @@
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
-      art = unit.id === 'kyan' ? 'kyan-rig-def' : unit.art + '-defend';
+      art = unit.id === 'kyan' ? 'kyan-approved-def' : unit.art + '-defend';
       sprite.classList.add('guarding');
     }
     if (unit.id === 'kyan') sprite.style.cssText = kyanRigLayout;
@@ -796,6 +796,10 @@
       guard.style.cssText = 'position:absolute;z-index:2;left:50%;bottom:20%;transform:translateX(-50%);' +
         'pointer-events:none;background:#183449;color:#deefff;border:1px solid #9ec9e6;' +
         'border-radius:3px;padding:1px 3px;font:bold .65rem system-ui;';
+      if (unit.id === 'kyan') {
+        guard.style.bottom = '0';
+        guard.style.left = '82%';
+      }
       tile.append(guard);
     }
 
@@ -1006,6 +1010,7 @@
       button('Def', () => {
         inspecting = null;
         action = 'idle';
+        if (selected.id === 'kyan') selected.enemyFacing = kyanFacingEnemy(selected);
         selected.defending = selected.acted = true;
         status = selected.name + ' takes a defensive stance.';
         render();
