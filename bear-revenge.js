@@ -8,10 +8,10 @@
   const puddles = new Set(['2,8', '5,6', '10,7', '16,8', '7,3', '10,4', '8,6']);
   const blocked = new Set([...trees, ...rocks, ...stream, ...banks]);
   const support = {
-    valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, scaledMana: true, bonus: 'Team ATK and DEF +10%' },
-    brave: { name: 'Cheer', duration: 5, cooldown: 5, scaledMana: true, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
+    valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, manaRate: .15, bonus: 'Team ATK and DEF +10%' },
+    brave: { name: 'Cheer', duration: 5, cooldown: 5, manaRate: .15, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
-    pray: { name: 'Pray', duration: 3, cooldown: 5, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, mana: 225 },
+    pray: { name: 'Pray', duration: 3, cooldown: 5, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, manaRate: .1 },
   };
   const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
   const skills = {
@@ -100,7 +100,7 @@
   };
   const damage = (unit, target, key) => damageAtPower(unit, target, skills[key].power(unit, target));
 
-  const supportCost = (unit, key) => support[key].scaledMana ? skillCost(unit) : support[key].mana || 0;
+  const supportCost = (unit, key) => support[key].manaRate ? Math.ceil(unit.maxMp * support[key].manaRate) : support[key].mana || 0;
 
   function canSupport(unit, key) {
     return !unit.acted && !unit.dazeTurns && unit.mp >= supportCost(unit, key) &&
