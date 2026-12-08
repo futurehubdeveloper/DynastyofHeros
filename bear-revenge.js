@@ -254,6 +254,8 @@
     shield.remove();
   }
 
+  const cheerPose = new Image();
+
   async function warCry(unit, key) {
     const sprite = spriteFor(unit);
     const original = sprite?.src;
@@ -261,19 +263,18 @@
     const name = isCheer ? null : cue(unit, 'skill-caption', support[key].name);
     const shout = isCheer ? null : cue(unit, 'war-cry-shout', battleCries[key]);
     const wave = cue(unit, 'war-cry-wave wave-' + key);
-    if (sprite) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
+    if (sprite && !isCheer) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
+    if (sprite && isCheer && cheerPose.naturalWidth) sprite.src = cheerPose.src;
     try {
-      const gesture = [
+      const gesture = isCheer ? [
+        {transform:'none'}, {transform:'scale(.99,.97)', offset:.22},
+        {transform:'scale(1.01,1.025)', offset:.46}, {transform:'none'},
+      ] : [
         {transform:'none'}, {transform:'translateY(2px) scale(.96)', offset:.19},
         {transform:'translateY(-6px) scale(1.08,1.13)', offset:.44}, {transform:'none'},
       ];
-      const pose = async () => {
-        if (unit.id === 'kyan' && isCheer && await playModelFrames(unit, 'kyan-cheer',
-            [{transform:'none'}, {transform:'none'}], 840)) return;
-        await animate(sprite, gesture, 840);
-      };
       await Promise.all([
-        pose(),
+        animate(sprite, gesture, 840),
         cueAnimation(wave, [
           {opacity:.9, transform:'translateX(-50%) scale(.3)'}, {opacity:.75, offset:.42},
           {opacity:0, transform:'translateX(-50%) scale(2.45)'},
@@ -305,7 +306,7 @@
 
   const modelFrameCounts = {
     slap: 12, rush: 8, impact: 10, stomp: 12,
-    'kan-slash': 12, 'kyan-slash': 12, 'kyan-chop': 12, 'kyan-cheer': 14, 'htoo-stab': 12, 'htoo-shot': 12,
+    'kan-slash': 12, 'kyan-slash': 12, 'kyan-chop': 12, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
@@ -989,6 +990,7 @@
     }
   }
   get('start').addEventListener('click', () => {
+    cheerPose.src = 'assets/game/bear-revenge/mg-kyan-war-cry.webp';
     briefing.close();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
