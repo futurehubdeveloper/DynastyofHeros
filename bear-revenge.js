@@ -254,7 +254,8 @@
     shield.remove();
   }
 
-  const kyanRigWalk = 'kyan-rig-walk';
+  const kyanRigWalk = 'kyan-rig-stride';
+  const kyanRigDepth = 'kyan-rig-depth';
   const kyanRigLayout = 'height:175%;width:auto;aspect-ratio:1;left:50%;bottom:2%;translate:-50% 0;';
   const kyanCheerClip = 'kyan-rig-cheer';
   const kyanChopClip = 'kyan-rig-big_chop';
@@ -327,7 +328,7 @@
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, [kyanRigWalk]: 13, 'htoo-walk': 11, 'nyo-walk': 11,
+    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigDepth]: 13, 'htoo-walk': 11, 'nyo-walk': 11,
     'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
   };
   const modelFrameLoads = new Map();
@@ -596,7 +597,7 @@
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
         {transform:translate(x, y)},
       ];
-      const walkClip = unit.id === 'kyan' ? kyanRigWalk : unit.id + '-walk';
+      const walkClip = unit.id === 'kyan' ? (x ? kyanRigWalk : kyanRigDepth) : unit.id + '-walk';
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
         Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : 420);
