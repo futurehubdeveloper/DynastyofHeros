@@ -255,11 +255,13 @@
   }
 
   const cheerPose = new Image();
+  const kyanCheerClip = 'kyan-forward-cheer';
 
   async function warCry(unit, key) {
     const sprite = spriteFor(unit);
     const original = sprite?.src;
     const isCheer = key === 'brave';
+    const duration = isCheer ? 1050 : 840;
     const name = isCheer ? null : cue(unit, 'skill-caption', support[key].name);
     const shout = isCheer ? null : cue(unit, 'war-cry-shout', battleCries[key]);
     const wave = cue(unit, 'war-cry-wave wave-' + key);
@@ -274,11 +276,15 @@
         {transform:'translateY(-6px) scale(1.08,1.13)', offset:.44}, {transform:'none'},
       ];
       await Promise.all([
-        animate(sprite, gesture, 840),
+        (async () => {
+          if (isCheer && unit.id === 'kyan' && await playModelFrames(unit, kyanCheerClip,
+              [{transform:'none'}, {transform:'none'}], duration)) return;
+          await animate(sprite, gesture, duration);
+        })(),
         cueAnimation(wave, [
           {opacity:.9, transform:'translateX(-50%) scale(.3)'}, {opacity:.75, offset:.42},
           {opacity:0, transform:'translateX(-50%) scale(2.45)'},
-        ], 840),
+        ], duration),
       ]);
     } finally {
       if (sprite) sprite.src = original;
@@ -305,6 +311,7 @@
   }
 
   const modelFrameCounts = {
+    [kyanCheerClip]: 16,
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-slash': 12, 'kyan-slash': 12, 'kyan-chop': 12, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
@@ -364,7 +371,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = walkFrames ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = (walkFrames || clip === kyanCheerClip) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -994,6 +1001,7 @@
     briefing.close();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
+      loadModelFrames(kyanCheerClip);
     }
     renderDialogue();
     if (!talk.hidden) get('talk-next').focus({ preventScroll: true });
