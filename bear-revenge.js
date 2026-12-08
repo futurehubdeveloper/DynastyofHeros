@@ -8,10 +8,10 @@
   const puddles = new Set(['2,8', '5,6', '10,7', '16,8', '7,3', '10,4', '8,6']);
   const blocked = new Set([...trees, ...rocks, ...stream, ...banks]);
   const support = {
-    valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
-    brave: { name: 'Cheer', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
+    valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, scaledMana: true, bonus: 'Team ATK and DEF +10%' },
+    brave: { name: 'Cheer', duration: 5, cooldown: 5, scaledMana: true, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
-    pray: { name: 'Pray', duration: 3, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, mana: 225 },
+    pray: { name: 'Pray', duration: 3, cooldown: 5, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, mana: 225 },
   };
   const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
   const skills = {
@@ -53,7 +53,7 @@
   function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
     return { id, name, level, rank, x, y, art, techniques, enemy, hp, mp, maxHp: hp, maxMp: mp,
-      buffs: { valor: 0, brave: 0, pray: 0 },
+      buffs: { valor: 0, brave: 0, pray: 0 }, readyOn: {},
       get str() { return Math.round(attack * (this.buffs.valor > turn ? 1.1 : 1)); },
       get def() {
         const valor = this.buffs.valor > turn ? 1.1 : 1;
@@ -100,9 +100,11 @@
   };
   const damage = (unit, target, key) => damageAtPower(unit, target, skills[key].power(unit, target));
 
+  const supportCost = (unit, key) => support[key].scaledMana ? skillCost(unit) : support[key].mana || 0;
+
   function canSupport(unit, key) {
-    return !unit.acted && !unit.dazeTurns && unit.mp >= (support[key].mana || 0) &&
-      (!support[key].duration || unit.buffs[key] <= turn);
+    return !unit.acted && !unit.dazeTurns && unit.mp >= supportCost(unit, key) &&
+      (unit.readyOn[key] || 0) <= turn;
   }
 
   function canPatch(unit, target) {
@@ -135,7 +137,8 @@
       await castMotion(unit, key);
       active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
       unit.acted = true;
-      unit.mp -= skill.mana || 0;
+      unit.mp -= supportCost(unit, key);
+      unit.readyOn[key] = turn + skill.cooldown;
       const cry = battleCries[key];
       status = (cry ? '“' + cry + '” ' : '') + unit.name + ' uses ' + skill.name + '. ' + skill.bonus + ' for ' + skill.duration + ' turns.';
       const heals = key === 'pray' ? healPrayingTeam() : [];
@@ -914,10 +917,9 @@
             render();
           }, disabled, action === key));
         } else {
-          const remaining = Math.max(0, selected.buffs[key] - turn);
-          const label = skill.name + ' · ' + skill.bonus + ' · ' +
-            (remaining ? 'ready in ' + remaining + ' turns' : skill.duration + ' turns') +
-            (skill.mana ? ' · ' + skill.mana + ' MP' : '');
+          const remaining = Math.max(0, (selected.readyOn[key] || 0) - turn);
+          const label = skill.name + ' · ' + skill.bonus + ' · ' + supportCost(selected, key) + ' MP' +
+            (remaining ? ' · Ready T' + selected.readyOn[key] : ' · ' + skill.duration + ' turns · ' + skill.cooldown + ' turn cooldown');
           actions.append(button(label, () => rally(selected, key), disabled));
         }
         continue;

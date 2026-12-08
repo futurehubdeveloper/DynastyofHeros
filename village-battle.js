@@ -5,6 +5,8 @@ const hutRows = [[6, 7], [5, 8], [4, 9], [3, 10]];
 const firstVillageRow = -hutRows.length;
 const ranks = { Legend: 9, Epic: 7, Master: 5, Elite: 4 };
 const commandInterval = 5;
+const valorDuration = 5;
+const valorCooldown = 5;
 const soldierLevel = 45;
 const orderChance = .5;
 const chopCriticalChance = .2;
@@ -108,6 +110,7 @@ class VillageBattle {
     this.orderDelays = 0;
     this.potions = 3;
     this.valorReady = 1;
+    this.valorUntil = 0;
     this.units = [...this.family, ...this.guards];
     this.turn = 1;
     this.phase = 'family';
@@ -258,8 +261,12 @@ class VillageBattle {
   }
   castValor(unit) {
     if (unit.id !== 'general' || !this.canAct(unit) || unit.acted || this.turn < this.valorReady) return false;
+    const mana = skillCost(unit);
+    if (unit.mp < mana) return false;
+    unit.mp -= mana;
     unit.acted = true;
-    this.valorReady = this.turn + commandInterval;
+    this.valorUntil = this.turn + valorDuration;
+    this.valorReady = this.turn + valorCooldown;
     this.family.filter(standing).forEach(ally => { ally.valor = true; });
     return true;
   }
@@ -267,8 +274,11 @@ class VillageBattle {
     const unit = this.commander;
     if (!this.canAct(unit) || unit.acted) return null;
     const soldiers = this.guards.filter(ally => ally !== unit && standing(ally) && ally.level < unit.level);
-    if (soldiers.length && this.turn >= this.orderReady && ((!this.ordersGiven && this.turn >= 3) || this.orderDelays >= 2 || this.random() < orderChance)) {
+    const mana = skillCost(unit);
+    const canOrder = soldiers.length > 0 && this.turn >= this.orderReady && unit.mp >= mana;
+    if (canOrder && ((!this.ordersGiven && this.turn >= 3) || this.orderDelays >= 2 || this.random() < orderChance)) {
       unit.acted = true;
+      unit.mp -= mana;
       this.orderReady = this.turn + commandInterval;
       this.ordersGiven++;
       this.orderDelays = 0;
@@ -280,7 +290,7 @@ class VillageBattle {
       });
       return { kind: 'order', targets: soldiers };
     }
-    if (soldiers.length && this.turn >= this.orderReady) this.orderDelays++;
+    if (canOrder) this.orderDelays++;
     if (this.targets(unit).length || !this.potions) return null;
     const injured = this.guards.filter(ally => standing(ally) && ally.hp < ally.maxHp);
     injured.sort((a,b) => a.hp / a.maxHp - b.hp / b.maxHp);
@@ -340,7 +350,7 @@ class VillageBattle {
     if (this.result || this.phase !== 'guards') return;
     this.turn++;
     this.guards.forEach(finishStatusTurn);
-    if (this.turn >= this.valorReady) this.family.forEach(ally => { ally.valor = false; });
+    if (this.turn >= this.valorUntil) this.family.forEach(ally => { ally.valor = false; });
     this.phase = 'family';
     this.family.forEach(u => { u.moved = false; u.acted = false; u.defending = false; });
   }

@@ -680,13 +680,14 @@ function display() {
   get('strength').textContent=fmt(u.str);get('defense').textContent=fmt(u.def);
   const effects=[];
   if(u.defending) effects.push('Def · +30% DEF until next turn');
-  if(u.valor) effects.push('Valor · +10% STR / DEF · '+(battle.valorReady-battle.turn)+' rounds left');
+  if(u.valor) effects.push('Valor · +10% STR / DEF · '+(battle.valorUntil-battle.turn)+' rounds left');
   if(u.slipped) effects.push('Slipped · recovers next turn');
   if(u.dazeTurns) effects.push('Dazed · '+u.dazeTurns+' turn'+(u.dazeTurns===1?'':'s'));
   if(u.model==='guard' && battle.ordersGiven) effects.push('Battle Frenzy · +'+(u.level-soldierLevel)+' levels'+(u.level===battle.commander.level?' · capped':''));
   if(u===battle.commander) {
     const canBoost=battle.guards.some(ally=>ally.model==='guard' && standing(ally) && ally.level<u.level);
-    effects.push('Potions ×'+battle.potions+' · Battle Frenzy '+(!canBoost?'no levels to grant':battle.turn>=battle.orderReady?'ready':'from turn '+battle.orderReady));
+    const orderMana=skillCost(u);
+    effects.push('Potions ×'+battle.potions+' · Battle Frenzy ('+orderMana+' MP) '+(!canBoost?'no levels to grant':u.mp<orderMana?'needs mana':battle.turn>=battle.orderReady?'ready':'from turn '+battle.orderReady));
   }
   get('effects').textContent=effects.join(' · ');
   get('phase').textContent='Turn '+battle.turn+' · '+(battle.phase==='guards'?'Royal guards':'Family');
@@ -719,9 +720,10 @@ function display() {
     }
     if(cmd==='valor') {
       button.hidden=selected.id!=='general';
-      button.disabled=button.disabled || button.hidden || battle.turn<battle.valorReady;
-      button.textContent=battle.turn<battle.valorReady?'Valor · T'+battle.valorReady:'Valor';
-      button.title='Team STR and DEF +10% for five rounds. Uses one action.';
+      const mana = skillCost(selected);
+      button.disabled=button.disabled || button.hidden || battle.turn<battle.valorReady || selected.mp<mana;
+      button.textContent='Valor · '+mana+' MP'+(battle.turn<battle.valorReady?' · T'+battle.valorReady:'');
+      button.title='Team STR and DEF +10% for five rounds. Five-turn cooldown. Uses one action.';
     }
   }
   get('endTurn').disabled=busy || Boolean(battle.result) || battle.phase !== 'family';
@@ -772,7 +774,7 @@ async function setMode(cmd) {
     const amount=cmd==='herb' ? battle.heal(unit) : 0;
     if(cmd==='valor' ? !battle.castValor(unit) : !amount) return;
     const targets=cmd==='valor' ? battle.family.filter(standing) : [unit];
-    showStatus(cmd==='valor'?'“BATTLE!” Valor grants +10% STR and DEF through turn '+(battle.valorReady-1)+'.':unit.name+' recovered '+fmt(amount)+' HP.');
+    showStatus(cmd==='valor'?'“BATTLE!” Valor grants +10% STR and DEF through turn '+(battle.valorUntil-1)+'.':unit.name+' recovered '+fmt(amount)+' HP.');
     busy=true;mode='idle';display();
     await tween({kind:cmd,unit,targets,amount},cmd==='valor'?1050:650,session);
     if(battle!==session) return;
