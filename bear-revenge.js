@@ -258,7 +258,7 @@
   const kyanRigBackstep = 'kyan-rig-walk_backward_enemy_facing';
   const kyanRigDepth = 'kyan-rig-sidestep_enemy_facing';
   const kyanRigLayout = 'height:175%;width:auto;aspect-ratio:1;left:50%;bottom:2%;translate:-50% 0;';
-  const kyanCheerClip = 'kyan-rig-cheer';
+  const kyanCheerClip = 'kyan-rig-approved-cheer';
   const kyanChopClip = 'kyan-rig-big_chop';
   const kyanPokeClip = 'kyan-rig-light_poke';
 
@@ -315,7 +315,7 @@
   }
 
   const modelFrameCounts = {
-    [kyanCheerClip]: 13, [kyanChopClip]: 13, [kyanPokeClip]: 13,
+    [kyanCheerClip]: 17, [kyanChopClip]: 13, [kyanPokeClip]: 13,
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-slash': 12, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
