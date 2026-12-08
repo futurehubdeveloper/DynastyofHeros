@@ -54,6 +54,7 @@ const VillageOpening = (() => {
     if(!assets) assets=Promise.allSettled([
       ...scenes.map(s=>picture(s.id,'assets/game/village-opening/'+s.id+'.webp')),
       picture('glance','assets/game/village-opening/kan-look-downhill.webp?v=eyes-down-trail'),
+      picture('kanPivot','assets/game/village-opening/kan-pivot.webp'),
       ...['general','tint','pyae'].map(id=>picture('wood-work-'+id,
         'assets/game/village-opening/wood-work-'+id+'-fallback.webp')),
       ...['general','tint','pyae','guard'].map(id=>picture(id,'assets/game/village/'+id+'.webp')),
@@ -112,6 +113,18 @@ const VillageOpening = (() => {
     shadow(a.x,a.y+1,a.h*.18);
     if(a.logs)logs(a);
     if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.12,a.turnWidth);return;}
+    // The turn frames are rendered from Mg Kan's volumetric skinned model.
+    // Blend into the walking and bag poses at the ends of the pivot.
+    const pivot=a.pivot && imgs.kanPivot;
+    const pivotAlpha=pivot ? smooth(clamp(Math.min(a.pivot.phase,1-a.pivot.phase)*7)) : 0;
+    if(pivotAlpha>0){
+      const phase=a.pivot.reverse?1-a.pivot.phase:a.pivot.phase;
+      const frame=Math.round(phase*16), frameSize=192, size=a.h*frameSize/172;
+      ctx.save();ctx.globalAlpha=pivotAlpha;
+      ctx.drawImage(pivot,frame*frameSize,0,frameSize,frameSize,a.x-size/2,a.y-size,size,size);
+      ctx.restore();
+      if(pivotAlpha===1)return;
+    }
     const kneel=a.gather||0;
     const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
@@ -121,13 +134,15 @@ const VillageOpening = (() => {
     const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?(a.strideScale||1):0,Math.min(.40,kneel),a.toss,a.slope,undefined,0,a.yaw||0);
     if(!pose){
       const fallback=a.id.startsWith('royal')?'guard':a.id;
+      ctx.save();ctx.globalAlpha=1-pivotAlpha;
       imageAt(imgs[a.model]?a.model:fallback,a.x,a.y,a.h,a.face*(a.turnWidth??1));
+      ctx.restore();
       return;
     }
     const scale=a.h/215;
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face*(a.turnWidth??1),scale);
-    if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
-    if(blend>0){ctx.globalAlpha=blend;ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
+    if(blend<1){ctx.globalAlpha=(1-blend)*(1-pivotAlpha);ctx.drawImage(pose.tile,-144,-270);}
+    if(blend>0){ctx.globalAlpha=blend*(1-pivotAlpha);ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
     ctx.restore();
     // Keep the bag grip on the same pixel as the *drawn* skinned hand.
     // The previous .72 multiplier detached the pouch from Mg Kan's fingers.
@@ -208,10 +223,12 @@ const VillageOpening = (() => {
     const kan=actor('kan','kan',lerp(kx,1183,leave),lerp(ky,316,leave),lerp(lerp(131,wall.height,atWall),93,leave),
       facingBags||facingExit?1:-1,237*(toWall+back)+460*leave,
       t>25.75&&t<28.55||t>34.6&&t<37.8||leave>0);
-    // Briefly narrow the illustrated profile at the pivot, then restore it.
-    // This simulates a turn without spinning the flat model inside out.
-    const pivot=(start,end)=>Math.abs(Math.cos(Math.PI*progress(t,start,end)));
-    kan.turnWidth=Math.min(1,Math.max(.12,Math.min(pivot(27.85,28.55),pivot(37.50,38.20),pivot(54.80,55.50))));
+    const turnToBags=progress(t,27.75,28.55);
+    const turnToFamily=progress(t,37.45,38.25);
+    const turnToExit=progress(t,54.75,55.55);
+    if(turnToBags>0 && turnToBags<1)kan.pivot={phase:turnToBags,reverse:false};
+    else if(turnToFamily>0 && turnToFamily<1)kan.pivot={phase:turnToFamily,reverse:true};
+    else if(turnToExit>0 && turnToExit<1)kan.pivot={phase:turnToExit,reverse:false};
     const bend=approach(t,28.55,29.18)*(1-approach(t,33.95,34.55));
     if(bend){kan.gather=bend;kan.packing=packingAt(t);kan.action='gather-pasoe';}
     const pyaeMove=approach(t,48.5,50.5);
