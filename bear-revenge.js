@@ -9,7 +9,7 @@
   const blocked = new Set([...trees, ...rocks, ...stream, ...banks]);
   const support = {
     valor: { name: 'Valor', duration: 5, bonus: 'Team ATK and DEF +10%' },
-    brave: { name: 'Brave', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
+    brave: { name: 'Cheer', duration: 5, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
     pray: { name: 'Pray', duration: 3, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, mana: 225 },
   };
