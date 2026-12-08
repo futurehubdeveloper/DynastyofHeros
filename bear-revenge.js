@@ -254,7 +254,8 @@
     shield.remove();
   }
 
-  const cheerPose = new Image();
+  const kyanRigWalk = 'kyan-rig-walk';
+  const kyanRigLayout = 'height:175%;width:auto;aspect-ratio:1;left:50%;bottom:2%;translate:-50% 0;';
   const kyanCheerClip = 'kyan-rig-cheer';
   const kyanChopClip = 'kyan-rig-big_chop';
   const kyanPokeClip = 'kyan-rig-light_poke';
@@ -268,7 +269,6 @@
     const shout = isCheer ? null : cue(unit, 'war-cry-shout', battleCries[key]);
     const wave = cue(unit, 'war-cry-wave wave-' + key);
     if (sprite && !isCheer) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
-    if (sprite && isCheer && cheerPose.naturalWidth) sprite.src = cheerPose.src;
     try {
       const gesture = isCheer ? [
         {transform:'none'}, {transform:'scale(.99,.97)', offset:.22},
@@ -327,7 +327,7 @@
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, 'kyan-walk': 11, 'htoo-walk': 11, 'nyo-walk': 11,
+    'kan-walk': 10, [kyanRigWalk]: 13, 'htoo-walk': 11, 'nyo-walk': 11,
     'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
   };
   const modelFrameLoads = new Map();
@@ -364,7 +364,12 @@
       actor.style.height = '175%';
       actor.style.bottom = '2%';
     }
-    if (walkFrames && clip !== 'kan-walk') actor.style.bottom = unit.id === 'bro' ? '-5%' : '-3%';
+    if (clip.startsWith('kyan-rig-')) {
+      actor.style.cssText = kyanRigLayout;
+      actor.style.scale = flipModel ? '-1 1' : '1 1';
+    } else if (walkFrames && clip !== 'kan-walk') {
+      actor.style.bottom = unit.id === 'bro' ? '-5%' : '-3%';
+    }
     const layer = tile.style.zIndex;
     tile.style.zIndex = '18';
     tile.append(actor);
@@ -591,7 +596,7 @@
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
         {transform:translate(x, y)},
       ];
-      const walkClip = unit.id + '-walk';
+      const walkClip = unit.id === 'kyan' ? kyanRigWalk : unit.id + '-walk';
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
         Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : 420);
@@ -748,13 +753,14 @@
     if (!unit) return;
     const sprite = document.createElement('img');
     sprite.className = intro && unit.id === 'bro' ? 'unit-sprite challenge' : 'unit-sprite';
-    let art = unit.art;
+    let art = unit.id === 'kyan' ? 'kyan-rig-idle' : unit.art;
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
       art = unit.id === 'kyan' ? 'kyan-rig-def' : unit.art + '-defend';
       sprite.classList.add('guarding');
     }
+    if (unit.id === 'kyan') sprite.style.cssText = kyanRigLayout;
     sprite.src = 'assets/game/bear-revenge/' + art + '.webp';
     sprite.alt = '';
     sprite.draggable = false;
@@ -999,7 +1005,6 @@
     }
   }
   get('start').addEventListener('click', () => {
-    cheerPose.src = 'assets/game/bear-revenge/mg-kyan-war-cry.webp';
     briefing.close();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
