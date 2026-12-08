@@ -257,8 +257,9 @@
   async function warCry(unit, key) {
     const sprite = spriteFor(unit);
     const original = sprite?.src;
-    const name = cue(unit, 'skill-caption', support[key].name);
-    const shout = cue(unit, 'war-cry-shout', battleCries[key]);
+    const isCheer = key === 'brave';
+    const name = isCheer ? null : cue(unit, 'skill-caption', support[key].name);
+    const shout = isCheer ? null : cue(unit, 'war-cry-shout', battleCries[key]);
     const wave = cue(unit, 'war-cry-wave wave-' + key);
     if (sprite) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
     try {
@@ -267,7 +268,7 @@
         {transform:'translateY(-6px) scale(1.08,1.13)', offset:.44}, {transform:'none'},
       ];
       const pose = async () => {
-        if (unit.id === 'kyan' && key === 'brave' && await playModelFrames(unit, 'kyan-cheer',
+        if (unit.id === 'kyan' && isCheer && await playModelFrames(unit, 'kyan-cheer',
             [{transform:'none'}, {transform:'none'}], 840)) return;
         await animate(sprite, gesture, 840);
       };
@@ -280,8 +281,8 @@
       ]);
     } finally {
       if (sprite) sprite.src = original;
-      name.remove();
-      shout.remove();
+      name?.remove();
+      shout?.remove();
       wave.remove();
     }
   }
