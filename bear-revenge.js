@@ -254,8 +254,9 @@
     shield.remove();
   }
 
-  const kyanRigWalk = 'kyan-rig-stride';
-  const kyanRigDepth = 'kyan-rig-depth';
+  const kyanRigWalk = 'kyan-rig-walk_forward_enemy_facing';
+  const kyanRigBackstep = 'kyan-rig-walk_backward_enemy_facing';
+  const kyanRigDepth = 'kyan-rig-sidestep_enemy_facing';
   const kyanRigLayout = 'height:175%;width:auto;aspect-ratio:1;left:50%;bottom:2%;translate:-50% 0;';
   const kyanCheerClip = 'kyan-rig-cheer';
   const kyanChopClip = 'kyan-rig-big_chop';
@@ -328,7 +329,7 @@
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigDepth]: 13, 'htoo-walk': 11, 'nyo-walk': 11,
+    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-walk': 11, 'nyo-walk': 11,
     'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
   };
   const modelFrameLoads = new Map();
@@ -348,7 +349,7 @@
     return modelFrameLoads.get(clip);
   }
 
-  async function playModelFrames(unit, clip, movement, duration, reverse = false) {
+  async function playModelFrames(unit, clip, movement, duration) {
     const sprite = spriteFor(unit);
     const walkFrames = walkFrameCounts[clip];
     const count = walkFrames || modelFrameCounts[clip];
@@ -376,8 +377,7 @@
     tile.append(actor);
     const frames = Array.from({length:count}, (_, i) => {
       const position = i / (count - 1);
-      const frame = reverse ? 1 - position : position;
-      return { backgroundPositionX: frame * 100 + '%', offset: position, easing:'steps(1,end)' };
+      return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
       const runtime = (walkFrames || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
@@ -609,11 +609,12 @@
         {transform:translate(x, y)},
       ];
       const columnStep = step.x - unit.x;
-      const walkClip = isKyan ? (columnStep ? kyanRigWalk : kyanRigDepth) : unit.id + '-walk';
       const backstep = isKyan && columnStep * unit.enemyFacing < 0;
+      const kyanClip = columnStep === 0 ? kyanRigDepth : backstep ? kyanRigBackstep : kyanRigWalk;
+      const walkClip = isKyan ? kyanClip : unit.id + '-walk';
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
-        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420, backstep);
+        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420);
       if (!played) {
         await animate(sprite, travel, rush ? 105 : 175);
       }
