@@ -54,7 +54,7 @@ const VillageOpening = (() => {
     if(!assets) assets=Promise.allSettled([
       ...scenes.map(s=>picture(s.id,'assets/game/village-opening/'+s.id+'.webp')),
       picture('glance','assets/game/village-opening/kan-look-downhill.webp?v=eyes-down-trail'),
-      picture('kanPivot','assets/game/village-opening/kan-pivot.webp'),
+      ...hutKanSheets.map(key=>picture(key,'assets/game/village-opening/'+key+'.webp')),
       ...['general','tint','pyae'].map(id=>picture('wood-work-'+id,
         'assets/game/village-opening/wood-work-'+id+'-fallback.webp')),
       ...['general','tint','pyae','guard'].map(id=>picture(id,'assets/game/village/'+id+'.webp')),
@@ -113,18 +113,7 @@ const VillageOpening = (() => {
     shadow(a.x,a.y+1,a.h*.18);
     if(a.logs)logs(a);
     if(a.glance && imgs.glance){imageAt('glance',a.x,a.y,a.h*1.12,a.turnWidth);return;}
-    // The turn frames are rendered from Mg Kan's volumetric skinned model.
-    // Blend into the walking and bag poses at the ends of the pivot.
-    const pivot=a.pivot && imgs.kanPivot;
-    const pivotAlpha=pivot ? smooth(clamp(Math.min(a.pivot.phase,1-a.pivot.phase)*7)) : 0;
-    if(pivotAlpha>0){
-      const phase=a.pivot.reverse?1-a.pivot.phase:a.pivot.phase;
-      const frame=Math.round(phase*16), frameSize=192, size=a.h*frameSize/172;
-      ctx.save();ctx.globalAlpha=pivotAlpha;
-      ctx.drawImage(pivot,frame*frameSize,0,frameSize,frameSize,a.x-size/2,a.y-size,size,size);
-      ctx.restore();
-      if(pivotAlpha===1)return;
-    }
+    if(a.id==='kan' && part===1 && hutKanReady()){drawHutKan(a);return;}
     const kneel=a.gather||0;
     const folded=a.packing ? packPose(a.packing.lift,a.packing.bundle)
       : kneel ? poseFor('trail-kan-kneel','adjust-pasoe',clock*.64,0,0) : null;
@@ -134,15 +123,13 @@ const VillageOpening = (() => {
     const pose=blend===1?folded:poseFor(a.model,a.action,a.cycles,a.speed?(a.strideScale||1):0,Math.min(.40,kneel),a.toss,a.slope,undefined,0,a.yaw||0);
     if(!pose){
       const fallback=a.id.startsWith('royal')?'guard':a.id;
-      ctx.save();ctx.globalAlpha=1-pivotAlpha;
       imageAt(imgs[a.model]?a.model:fallback,a.x,a.y,a.h,a.face*(a.turnWidth??1));
-      ctx.restore();
       return;
     }
     const scale=a.h/215;
     ctx.save();ctx.translate(a.x,a.y);ctx.scale(scale*a.face*(a.turnWidth??1),scale);
-    if(blend<1){ctx.globalAlpha=(1-blend)*(1-pivotAlpha);ctx.drawImage(pose.tile,-144,-270);}
-    if(blend>0){ctx.globalAlpha=blend*(1-pivotAlpha);ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
+    if(blend<1){ctx.globalAlpha=1-blend;ctx.drawImage(pose.tile,-144,-270);}
+    if(blend>0){ctx.globalAlpha=blend;ctx.scale(.72,.72);ctx.drawImage(folded.tile,-144,-270);}
     ctx.restore();
     // Keep the bag grip on the same pixel as the *drawn* skinned hand.
     // The previous .72 multiplier detached the pouch from Mg Kan's fingers.
@@ -203,6 +190,32 @@ const VillageOpening = (() => {
       guard.slope=r.slope;units.push(guard);
     }
     return units;
+  }
+  const hutKanSheets=['kan-hut-walk','kan-hut-turn','kan-hut-pickup-a','kan-hut-pickup-b'];
+  const hutKanReady=()=>hutKanSheets.every(key=>imgs[key]);
+  // Pickup atlas coordinates of the skinned right hand, sampled with each pose.
+  const hutKanHands=[[0.4579,0.6716],[0.4612,0.6748],[0.4699,0.6818],[0.4823,0.7019],[0.4963,0.7338],[0.5096,0.763],[0.5205,0.8052],[0.5278,0.845],[0.5317,0.8657],[0.5326,0.8661],[0.5332,0.8659],[0.5349,0.8652],[0.5376,0.8709],[0.541,0.8689],[0.5449,0.873],[0.5491,0.869],[0.5532,0.8639],[0.5571,0.8577],[0.5604,0.8503],[0.5629,0.8422],[0.5647,0.8334],[0.5655,0.8244],[0.5655,0.8155],[0.5648,0.807],[0.5636,0.7995],[0.5622,0.793],[0.5609,0.788],[0.5599,0.7847],[0.5594,0.7832],[0.5594,0.7832],[0.5594,0.7832],[0.5604,0.7863],[0.5627,0.7949],[0.5649,0.8077],[0.5656,0.8229],[0.5638,0.8386],[0.5593,0.853],[0.5528,0.8645],[0.5455,0.8725],[0.5388,0.8702],[0.5341,0.8655],[0.5326,0.8661],[0.5326,0.8661],[0.5327,0.866],[0.5338,0.8657],[0.5359,0.8717],[0.5389,0.8702],[0.5425,0.8678],[0.5466,0.8715],[0.5507,0.8671],[0.5548,0.8615],[0.5585,0.8548],[0.5615,0.8472],[0.5637,0.8387],[0.5651,0.8298],[0.5656,0.8208],[0.5653,0.812],[0.5644,0.8039],[0.5631,0.7967],[0.5617,0.7908],[0.5604,0.7865],[0.5596,0.7839],[0.5594,0.7832],[0.5594,0.7832],[0.5591,0.7786],[0.5571,0.7615],[0.551,0.7378],[0.5388,0.7143],[0.5208,0.7031],[0.4994,0.6857],[0.4789,0.6752],[0.4637,0.6732],[0.4579,0.6716]];
+  const hutKanSize=h=>h*1.22;
+  const hutKanFloor=136/144;
+  function hutPickupFrame(t){return Math.round(clamp(t-28.55,0,6)*12);}
+  function hutKanGrip(frame,x,y,h){
+    const [u,v]=hutKanHands[frame],size=hutKanSize(h);
+    return [x+(u-.5)*size,y+(v-hutKanFloor)*size];
+  }
+  function drawHutKan(a){
+    let sheet=0,frame=(a.face===1?13:0)+(a.speed?1+Math.floor(((a.cycles%1+1)%1)*12):0);
+    if(a.pivot){
+      sheet=1;
+      frame=Math.round((a.pivot.reverse?1-a.pivot.phase:a.pivot.phase)*16);
+    } else if(a.packing){
+      const pickup=hutPickupFrame(clock);
+      sheet=pickup<37?2:3;
+      frame=pickup<37?pickup:pickup-37;
+      a.grip=hutKanGrip(pickup,a.x,a.y,a.h);
+    }
+    const tile=144,size=hutKanSize(a.h);
+    ctx.drawImage(imgs[hutKanSheets[sheet]],frame%8*tile,Math.floor(frame/8)*tile,tile,tile,
+      a.x-size/2,a.y-size*hutKanFloor,size,size);
   }
   const wall={x:830,y:294,height:117};
   const bundleTimes=[[29.3,30.9],[32.1,33.7]];
@@ -268,7 +281,25 @@ const VillageOpening = (() => {
     const fill=ctx.createLinearGradient(-12,0,12,0);fill.addColorStop(0,'#97703b');fill.addColorStop(.45,'#edd6a1');fill.addColorStop(1,'#ad864c');
     ctx.fillStyle=fill;ctx.fill();ctx.stroke();ctx.strokeStyle='#795324';ctx.beginPath();ctx.moveTo(-5,-21);ctx.lineTo(5,-21);ctx.stroke();ctx.restore();
   }
+  function drawHutKanBags(t,holder){
+    for(const [i,[take,stored]] of bundleTimes.entries()){
+      if(t>=stored || Boolean(holder)!==(t>=take))continue;
+      const [x,top]=hutKanGrip(hutPickupFrame(take),wall.x,wall.y,wall.height);
+      const shift=i*13;
+      const drop=wall.y-top;
+      if(!holder){
+        shadow(x+shift,wall.y+1,drop*.6);
+        pouch(x+shift,wall.y,drop*29/22);
+      } else if(holder.grip){
+        const [hx,hy]=holder.grip;
+        ctx.save();ctx.globalAlpha=1-approach(t,stored-.22,stored);
+        pouch(hx+shift*(1-approach(t,take,take+.22)),hy+drop,drop*29/22);
+        ctx.restore();
+      }
+    }
+  }
   function drawBundles(t,holder){
+    if(hutKanReady()){drawHutKanBags(t,holder);return;}
     const scale=wall.height*.72;
     for(const [i,[take,stored]] of bundleTimes.entries()){
       if(t>=stored || Boolean(holder)!==(t>=take))continue;
