@@ -767,7 +767,7 @@
     if (!unit) return;
     const sprite = document.createElement('img');
     sprite.className = intro && unit.id === 'bro' ? 'unit-sprite challenge' : 'unit-sprite';
-    let art = unit.id === 'kyan' ? 'kyan-rig-idle' : unit.art;
+    let art = unit.id === 'kyan' ? 'kyan-reference-idle' : unit.art;
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
