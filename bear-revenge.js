@@ -11,7 +11,7 @@
     valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, manaRate: .15, bonus: 'Team ATK and DEF +10%' },
     brave: { name: 'Cheer', duration: 5, cooldown: 5, manaRate: .15, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
-    sidestep: { name: 'Sidestep', duration: 3, cooldown: 5, dodge: .2, manaRate: .1, selfOnly: true, bonus: 'Personal dodge 20%' },
+    sidestep: { name: 'Sidestep', duration: 3, cooldown: 5, dodge: .2, manaRate: .1, selfOnly: true, bonus: 'Personal dodge 20%; firing ends Sidestep' },
     pray: { name: 'Pray', duration: 3, cooldown: 5, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, manaRate: .1 },
   };
   const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
@@ -307,6 +307,7 @@
 
   async function castMotion(unit, key) {
     if (key === 'sidestep') {
+      if (await playModelFrames(unit, 'htoo-full-stance', [{transform:'none'},{transform:'translateY(-3px)',offset:.5},{transform:'none'}], 480)) return;
       const sprite = spriteFor(unit);
       const sign = sprite.classList.contains('mirrored') ? -1 : 1;
       return animate(sprite, [
@@ -334,19 +335,19 @@
   const modelFrameCounts = {
     [kyanCheerClip]: 6, [kyanChopClip]: 8, [kyanPokeClip]: 6,
     slap: 12, rush: 8, impact: 10, stomp: 12,
-    'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-stab': 12, 'htoo-shot': 12,
+    'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-full-stab': 8, 'htoo-full-shot': 6, 'htoo-full-stance': 4, 'htoo-full-evade': 4,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-full-chop', chop:'kan-full-chop', shoulderBreak:'kan-full-shoulder' },
     kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
-    htoo: { stab:'htoo-stab', multiShots:'htoo-shot' },
+    htoo: { stab:'htoo-full-stab', multiShots:'htoo-full-shot' },
     nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-walk': 11, 'nyo-walk': 11,
+    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-walk': 11,
     'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
   };
   const modelFrameLoads = new Map();
@@ -383,7 +384,7 @@
       actor.style.height = '175%';
       actor.style.bottom = '2%';
     }
-    if (clip.startsWith('kan-full-')) {
+    if (clip.startsWith('kan-full-') || clip.startsWith('htoo-full-')) {
       actor.style.height = '199%';
       actor.style.aspectRatio = '320 / 224';
       actor.style.bottom = '7%';
@@ -405,7 +406,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = (walkFrames || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = (walkFrames || clip.startsWith('htoo-full-') || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -429,19 +430,11 @@
   async function fightMotion(unit, target, key, damage, firstHit = true) {
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
-    if (['kan','kyan'].includes(unit.id) && name) name.classList.add('above-kyan');
+    if (['kan','kyan','htoo'].includes(unit.id) && name) name.classList.add('above-kyan');
     const stomp = key === 'buttStomp';
     const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
     const ranged = unit.id === 'nyo' || key === 'multiShots';
-    const bow = key === 'multiShots' ? document.createElement('span') : null;
-    if (bow) {
-      bow.setAttribute('aria-hidden', 'true');
-      bow.style.cssText = 'position:absolute;pointer-events:none;z-index:10;width:.9rem;height:1.7rem;top:-18%;' +
-        (x < 0 ? 'left:-4%;transform:scaleX(-1);' : 'right:-4%;') +
-        'border:2px solid #6d411f;border-left:1px solid #f4d6a0;border-radius:0 95% 95% 0;';
-      tileFor(unit).append(bow);
-    }
     const sign = x < 0 ? -1 : 1;
     const thrust = ['stab', 'poke'].includes(key);
     const rush = ['madRush', 'shoulderBreak'].includes(key);
@@ -459,7 +452,7 @@
     const played = volleyContinues || (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        charged || key === 'rapidShot' ? 660 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
+        key === 'stab' ? 670 : charged || key === 'rapidShot' ? 660 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
@@ -490,7 +483,7 @@
       const rotation = ' rotate(' + Math.atan2(y, x) + 'rad)';
       await animate(arrow, [{transform:rotation.trim()}, {transform:translate(x, y) + rotation}], charged ? 155 : 210);
       arrow.remove();
-      bow?.remove();
+
     }
     const kind = damage === null ? 'dodge' : stomp || rush ? 'shock' : charged ? 'power' :
       ranged ? 'arrow' : thrust ? 'thrust' : heavy ? 'chop' : 'strike';
@@ -501,7 +494,9 @@
     await Promise.all([
       impactCue(target, kind),
       cueAnimation(hit, [{opacity:0}, {opacity:1, offset:.2}, {opacity:0, transform:'translate(-50%, -20px)'}], 320),
-      animate(spriteFor(target), [{transform:'none'}, {transform:translate(sign * (damage === null ? 18 : 8), damage === null ? -9 : -3), offset:.35}, {transform:'none'}], 220),
+      (damage === null && target.id === 'htoo' && target.buffs.sidestep > turn
+        ? playModelFrames(target, 'htoo-full-evade', [{transform:'none'}, {transform:translate(sign*22,-8), offset:.45}, {transform:'none'}], 330)
+        : animate(spriteFor(target), [{transform:'none'}, {transform:translate(sign * (damage === null ? 18 : 8), damage === null ? -9 : -3), offset:.35}, {transform:'none'}], 220)),
     ]);
     hit.remove();
     name?.remove();
@@ -554,6 +549,10 @@
   }
 
   async function strike(unit, target, key) {
+    if (unit.id === 'htoo' && key === 'multiShots' && unit.buffs.sidestep > turn) {
+      unit.buffs.sidestep = 0;
+      render();
+    }
     unit.mp -= cost(unit, key);
     unit.acted = true;
     if (key === 'madRush') {
@@ -567,7 +566,7 @@
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    if (unit.id === 'kyan' && dx) unit.enemyFacing = Math.sign(dx);
+    if (['htoo','kyan'].includes(unit.id) && dx) unit.enemyFacing = Math.sign(dx);
     const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
       target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
     if (dodge && Math.random() < dodge) {
@@ -630,12 +629,12 @@
   async function move(unit, route, rush = false) {
     unit.moved = true;
     const isKyan = unit.id === 'kyan';
-    if (isKyan) unit.enemyFacing = kyanFacingEnemy(unit);
+    if (isKyan || unit.id === 'htoo') unit.enemyFacing = kyanFacingEnemy(unit);
     for (const step of route.path) {
       frameFighter(step);
       const [x, y] = offset(unit, step);
       const sprite = spriteFor(unit);
-      if (sprite && isKyan) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
+      if (sprite && (isKyan || unit.id === 'htoo')) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
       else if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
       const travel = [
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
@@ -644,7 +643,7 @@
       const columnStep = step.x - unit.x;
       const backstep = isKyan && columnStep * unit.enemyFacing < 0;
       const kyanClip = columnStep === 0 ? kyanRigDepth : backstep ? kyanRigBackstep : kyanRigWalk;
-      const walkClip = isKyan ? kyanClip : unit.id + '-walk';
+      const walkClip = unit.id === 'htoo' ? 'htoo-full-walk' : isKyan ? kyanClip : unit.id + '-walk';
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
         Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420);
@@ -805,6 +804,10 @@
     let art = unit.id === 'kyan' ? 'kyan-reference-idle' : unit.art;
     if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
+    if (unit.id === 'htoo' && unit.buffs.sidestep > turn && !unit.defending && !escaping && unit !== fallen) {
+      art = 'htoo-toe-stance';
+      sprite.style.cssText = 'height:199%;width:auto;aspect-ratio:320 / 224;left:50%;bottom:7%;translate:-50% 0;';
+    }
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
       art = unit.id === 'kyan' ? 'kyan-approved-def' : unit.art + '-defend';
       sprite.classList.add('guarding');
@@ -815,7 +818,7 @@
     sprite.draggable = false;
     tile.classList.add('occupied');
     const [dx, dy] = unit.heading;
-    const mirrored = unit.id === 'kyan' ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
+    const mirrored = ['htoo','kyan'].includes(unit.id) ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
       dx && (unit.enemy ? dx > 0 : dx < 0);
     if (escaping || mirrored) sprite.classList.add('mirrored');
     tile.append(sprite);
