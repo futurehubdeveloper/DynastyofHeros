@@ -50,5 +50,16 @@
     if (suppressClick && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
     suppressClick = false;
   }, true);
+  board.addEventListener('fighter-camera', event => {
+    if (event.detail.start) zoomTo(1.8);
+    if (zoom === 1 || drag) return;
+    const frame = view.getBoundingClientRect();
+    const tile = event.target.getBoundingClientRect();
+    view.scrollTo({
+      left: view.scrollLeft + tile.left + tile.width / 2 - frame.left - view.clientWidth / 2,
+      top: view.scrollTop + tile.top - frame.top - view.clientHeight / 2,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    });
+  });
   zoomTo(1);
 })();

@@ -595,11 +595,16 @@
     return (foe && Math.sign(foe.x - unit.x)) || unit.enemyFacing || 1;
   }
 
+  function frameFighter(point, start = false) {
+    tileFor(point).dispatchEvent(new CustomEvent('fighter-camera', {bubbles:true, detail:{start}}));
+  }
+
   async function move(unit, route, rush = false) {
     unit.moved = true;
     const isKyan = unit.id === 'kyan';
     if (isKyan) unit.enemyFacing = kyanFacingEnemy(unit);
     for (const step of route.path) {
+      frameFighter(step);
       const [x, y] = offset(unit, step);
       const sprite = spriteFor(unit);
       if (sprite && isKyan) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
@@ -633,6 +638,7 @@
 
   function select(unit) {
     selected = unit;
+    frameFighter(unit);
     skillsOpen = false;
     inspecting = null;
     action = 'idle';
@@ -1057,6 +1063,7 @@
       }
       status = 'Select an ally, then choose Move, Attack, or a skill.';
       render();
+      frameFighter(selected, true);
       get('roster').firstElementChild.focus({ preventScroll: true });
       return;
     }
