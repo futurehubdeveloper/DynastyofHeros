@@ -337,14 +337,14 @@
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-full-stab': 8, 'htoo-full-shot': 6, 'htoo-full-stance': 4, 'htoo-full-evade': 4,
     'nyo-full-shot': 4, 'nyo-full-charge': 7, 'nyo-full-release': 4, 'nyo-full-rain': 4,
-    'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
+    'than-full-hurricane': 5, 'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-full-chop', chop:'kan-full-chop', shoulderBreak:'kan-full-shoulder' },
     kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
     htoo: { stab:'htoo-full-stab', multiShots:'htoo-full-shot' },
     nyo: { attack:'nyo-full-shot', power:'nyo-full-charge', rapidShot:'nyo-full-shot' },
-    than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
+    than: { heavyChop:'than-chop', hurricaneChop:'than-full-hurricane', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
     'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-full-walk': 6,
@@ -388,7 +388,7 @@
       actor.style.height = '231%';
       actor.style.aspectRatio = '320 / 260';
       actor.style.bottom = '7%';
-    } else if (clip.startsWith('kan-full-') || clip.startsWith('htoo-full-')) {
+    } else if (clip === 'than-full-hurricane' || clip.startsWith('kan-full-') || clip.startsWith('htoo-full-')) {
       actor.style.height = '199%';
       actor.style.aspectRatio = '320 / 224';
       actor.style.bottom = '7%';
@@ -410,7 +410,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = (walkFrames || clip.startsWith('nyo-full-') || clip.startsWith('htoo-full-') || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = (walkFrames || clip === 'than-full-hurricane' || clip.startsWith('nyo-full-') || clip.startsWith('htoo-full-') || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -435,6 +435,13 @@
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
     if (['kan','kyan','htoo','nyo'].includes(unit.id) && name) name.classList.add('above-kyan');
+    const spin = key === 'hurricaneChop';
+    if (spin) {
+      name?.classList.add('above-kyan');
+      const body = spriteFor(unit);
+      body.src = 'assets/game/bear-revenge/than-two-hand-hold.webp';
+      body.style.cssText = 'height:199%;width:auto;aspect-ratio:320 / 224;left:50%;bottom:7%;translate:-50% 0;';
+    }
     const stomp = key === 'buttStomp';
     const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
@@ -455,8 +462,8 @@
     const heroClip = heroStrikeClips[unit.id]?.[key];
     const played = (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
       (heroClip && await playModelFrames(unit, heroClip,
-        ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        key === 'stab' ? 670 : charged ? 820 : key === 'rapidShot' ? 240 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
+        ranged || spin ? [{transform:'none'}, {transform:'none'}] : bearMotion,
+        spin ? 360 : key === 'stab' ? 670 : charged ? 820 : key === 'rapidShot' ? 240 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
