@@ -336,18 +336,18 @@
     [kyanCheerClip]: 6, [kyanChopClip]: 8, [kyanPokeClip]: 6,
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-full-stab': 8, 'htoo-full-shot': 6, 'htoo-full-stance': 4, 'htoo-full-evade': 4,
-    'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
+    'nyo-full-shot': 4, 'nyo-full-power': 9, 'nyo-full-rain': 4,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-full-chop', chop:'kan-full-chop', shoulderBreak:'kan-full-shoulder' },
     kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
     htoo: { stab:'htoo-full-stab', multiShots:'htoo-full-shot' },
-    nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
+    nyo: { attack:'nyo-full-shot', power:'nyo-full-power', rapidShot:'nyo-full-shot' },
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-walk': 11,
+    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-full-walk': 6,
     'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
   };
   const modelFrameLoads = new Map();
@@ -384,7 +384,11 @@
       actor.style.height = '175%';
       actor.style.bottom = '2%';
     }
-    if (clip.startsWith('kan-full-') || clip.startsWith('htoo-full-')) {
+    if (clip.startsWith('nyo-full-')) {
+      actor.style.height = '231%';
+      actor.style.aspectRatio = '320 / 260';
+      actor.style.bottom = '7%';
+    } else if (clip.startsWith('kan-full-') || clip.startsWith('htoo-full-')) {
       actor.style.height = '199%';
       actor.style.aspectRatio = '320 / 224';
       actor.style.bottom = '7%';
@@ -406,7 +410,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = (walkFrames || clip.startsWith('htoo-full-') || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = (walkFrames || clip.startsWith('nyo-full-') || clip.startsWith('htoo-full-') || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -430,7 +434,7 @@
   async function fightMotion(unit, target, key, damage, firstHit = true) {
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
-    if (['kan','kyan','htoo'].includes(unit.id) && name) name.classList.add('above-kyan');
+    if (['kan','kyan','htoo','nyo'].includes(unit.id) && name) name.classList.add('above-kyan');
     const stomp = key === 'buttStomp';
     const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
@@ -448,11 +452,10 @@
       {transform:'none'}, {transform:translate(x * .42, y * .42), offset:.58}, {transform:'none'},
     ];
     const heroClip = heroStrikeClips[unit.id]?.[key];
-    const volleyContinues = !firstHit && key === 'rapidShot';
-    const played = volleyContinues || (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
+    const played = (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        key === 'stab' ? 670 : charged || key === 'rapidShot' ? 660 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
+        key === 'stab' ? 670 : charged ? 820 : key === 'rapidShot' ? 240 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
@@ -518,11 +521,15 @@
     const targets = active(!unit.enemy).filter(target => distance(center, target) <= 1);
     const name = cue(unit, 'skill-caption', 'Arrow Rain');
     const sprite = spriteFor(unit);
-    if (!await playModelFrames(unit, 'nyo-rain', [{transform:'none'}, {transform:'none'}], 710)) {
-      await animate(sprite, [{transform:'none'}, {transform:'translateY(-6px) rotate(-19deg)'}], 190);
-    }
+    name.style.bottom = '250%';
     for (let i = 0; i < 3; i++) {
-      await rainArrow(unit, [0, 0], [(i - 1) * 20, -120], -78 + i * 9, 110);
+      await Promise.all([
+        playModelFrames(unit, 'nyo-full-rain', [{transform:'none'}, {transform:'none'}], 320),
+        (async () => {
+          await new Promise(resolve => setTimeout(resolve,160));
+          await rainArrow(unit, [0,-24], [(i - 1) * 20,-140], -78 + i * 9, 145);
+        })(),
+      ]);
     }
     await Promise.all([-17, 0, 17].map((x, i) =>
       rainArrow(center, [x + 25, -145 - i * 18], [x, 10], 100, 240 + i * 35)));
@@ -560,13 +567,13 @@
       if (slip) return slip;
     }
     const critical = unit.buffs.brave > turn && Math.random() < .5;
-    if (key === 'arrowRain') return arrowRain(unit, target, critical);
     const skill = skills[key];
     const base = damage(unit, target, key);
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    if (['htoo','kyan'].includes(unit.id) && dx) unit.enemyFacing = Math.sign(dx);
+    if (['htoo','kyan','nyo'].includes(unit.id) && dx) unit.enemyFacing = Math.sign(dx);
+    if (key === 'arrowRain') { render(); return arrowRain(unit, target, critical); }
     const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
       target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
     if (dodge && Math.random() < dodge) {
@@ -629,12 +636,12 @@
   async function move(unit, route, rush = false) {
     unit.moved = true;
     const isKyan = unit.id === 'kyan';
-    if (isKyan || unit.id === 'htoo') unit.enemyFacing = kyanFacingEnemy(unit);
+    if (isKyan || ['htoo','nyo'].includes(unit.id)) unit.enemyFacing = kyanFacingEnemy(unit);
     for (const step of route.path) {
       frameFighter(step);
       const [x, y] = offset(unit, step);
       const sprite = spriteFor(unit);
-      if (sprite && (isKyan || unit.id === 'htoo')) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
+      if (sprite && (isKyan || ['htoo','nyo'].includes(unit.id))) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
       else if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
       const travel = [
         {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
@@ -643,7 +650,7 @@
       const columnStep = step.x - unit.x;
       const backstep = isKyan && columnStep * unit.enemyFacing < 0;
       const kyanClip = columnStep === 0 ? kyanRigDepth : backstep ? kyanRigBackstep : kyanRigWalk;
-      const walkClip = unit.id === 'htoo' ? 'htoo-full-walk' : isKyan ? kyanClip : unit.id + '-walk';
+      const walkClip = ['htoo','nyo'].includes(unit.id) ? unit.id + '-full-walk' : isKyan ? kyanClip : unit.id + '-walk';
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
         Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420);
@@ -818,7 +825,7 @@
     sprite.draggable = false;
     tile.classList.add('occupied');
     const [dx, dy] = unit.heading;
-    const mirrored = ['htoo','kyan'].includes(unit.id) ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
+    const mirrored = ['htoo','kyan','nyo'].includes(unit.id) ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
       dx && (unit.enemy ? dx > 0 : dx < 0);
     if (escaping || mirrored) sprite.classList.add('mirrored');
     tile.append(sprite);
