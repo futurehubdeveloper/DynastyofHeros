@@ -250,3 +250,4 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .map-scroll #battlefield { width:var(--map-width,100%); height:var(--map-width,100%); grid-template-columns:repeat(18,minmax(0,1fr)); grid-template-rows:repeat(10,minmax(0,1fr)); }
 .map-scroll .tile { min-width:0; min-height:0; aspect-ratio:auto }
 .map-scroll.dragging { cursor:grabbing; user-select:none }
+.skill-caption.above-kyan { bottom:230%; }

@@ -258,9 +258,9 @@
   const kyanRigBackstep = 'kyan-rig-walk_backward_enemy_facing';
   const kyanRigDepth = 'kyan-rig-sidestep_enemy_facing';
   const kyanRigLayout = 'height:175%;width:auto;aspect-ratio:1;left:50%;bottom:2%;translate:-50% 0;';
-  const kyanCheerClip = 'kyan-rig-approved-cheer';
-  const kyanChopClip = 'kyan-rig-approved-big-chop';
-  const kyanPokeClip = 'kyan-rig-approved-light-poke';
+  const kyanCheerClip = 'kyan-rig-full-cheer';
+  const kyanChopClip = 'kyan-rig-full-big-chop';
+  const kyanPokeClip = 'kyan-rig-full-light-poke';
 
   async function warCry(unit, key) {
     const sprite = spriteFor(unit);
@@ -315,7 +315,7 @@
   }
 
   const modelFrameCounts = {
-    [kyanCheerClip]: 17, [kyanChopClip]: 13, [kyanPokeClip]: 13,
+    [kyanCheerClip]: 6, [kyanChopClip]: 8, [kyanPokeClip]: 6,
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-slash': 12, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
@@ -368,6 +368,10 @@
     }
     if (clip.startsWith('kyan-rig-')) {
       actor.style.cssText = kyanRigLayout;
+      if (clip.startsWith('kyan-rig-full-')) {
+        actor.style.height = '218.75%';
+        actor.style.aspectRatio = '384 / 240';
+      }
       actor.style.scale = flipModel ? '-1 1' : '1 1';
     } else if (walkFrames && clip !== 'kan-walk') {
       actor.style.bottom = unit.id === 'bro' ? '-5%' : '-3%';
@@ -404,6 +408,7 @@
   async function fightMotion(unit, target, key, damage, firstHit = true) {
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
+    if (unit.id === 'kyan' && name) name.classList.add('above-kyan');
     const stomp = key === 'buttStomp';
     const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
@@ -433,7 +438,7 @@
     const played = volleyContinues || (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        charged || key === 'rapidShot' ? 660 : unit.id === 'kyan' ? 540 : 390));
+        charged || key === 'rapidShot' ? 660 : unit.id === 'kyan' ? (key === 'chop' ? 780 : 520) : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
