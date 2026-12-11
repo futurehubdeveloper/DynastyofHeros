@@ -11,7 +11,7 @@
     valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, manaRate: .15, bonus: 'Team ATK and DEF +10%' },
     brave: { name: 'Cheer', duration: 5, cooldown: 5, manaRate: .15, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
-    sidestep: { name: 'Sidestep', duration: 3, cooldown: 5, dodge: .2, manaRate: .1, selfOnly: true, bonus: 'Personal dodge 20%; firing ends Sidestep' },
+    sidestep: { name: 'Sidestep', duration: 3, cooldown: 5, dodge: .3, manaRate: .1, selfOnly: true, bonus: 'Personal dodge 30%; attacking ends Sidestep' },
     pray: { name: 'Pray', duration: 3, cooldown: 5, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, manaRate: .1 },
   };
   const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
@@ -549,7 +549,7 @@
   }
 
   async function strike(unit, target, key) {
-    if (unit.id === 'htoo' && key === 'multiShots' && unit.buffs.sidestep > turn) {
+    if (unit.id === 'htoo' && unit.buffs.sidestep > turn) {
       unit.buffs.sidestep = 0;
       render();
     }
