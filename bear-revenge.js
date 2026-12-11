@@ -336,14 +336,14 @@
     [kyanCheerClip]: 6, [kyanChopClip]: 8, [kyanPokeClip]: 6,
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-full-stab': 8, 'htoo-full-shot': 6, 'htoo-full-stance': 4, 'htoo-full-evade': 4,
-    'nyo-full-shot': 4, 'nyo-full-power': 9, 'nyo-full-rain': 4,
+    'nyo-full-shot': 4, 'nyo-full-charge': 7, 'nyo-full-release': 4, 'nyo-full-rain': 4,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-full-chop', chop:'kan-full-chop', shoulderBreak:'kan-full-shoulder' },
     kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
     htoo: { stab:'htoo-full-stab', multiShots:'htoo-full-shot' },
-    nyo: { attack:'nyo-full-shot', power:'nyo-full-power', rapidShot:'nyo-full-shot' },
+    nyo: { attack:'nyo-full-shot', power:'nyo-full-charge', rapidShot:'nyo-full-shot' },
     than: { heavyChop:'than-chop', hurricaneChop:'than-chop', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
@@ -481,11 +481,29 @@
     if (ranged) {
       const arrow = document.createElement('span');
       arrow.className = 'battle-arrow';
-      if (charged) arrow.style.cssText = 'width:2.3rem;height:.24rem;box-shadow:0 0 9px 3px #ffb83d;background:#fff2a8;';
-      tileFor(unit).append(arrow);
-      const rotation = ' rotate(' + Math.atan2(y, x) + 'rad)';
-      await animate(arrow, [{transform:rotation.trim()}, {transform:translate(x, y) + rotation}], charged ? 155 : 210);
-      arrow.remove();
+      const tile = tileFor(unit);
+      const bowX = charged ? sign * tile.clientHeight * .51 : 0;
+      const rotation = ' rotate(' + Math.atan2(y, x - bowX) + 'rad)';
+      tile.append(arrow);
+      const effects = [];
+      if (charged) {
+        arrow.classList.add('power-arrow');
+        const ring = document.createElement('span');
+        ring.className = 'power-release-ring';
+        ring.setAttribute('aria-hidden','true');
+        ring.style.left = 'calc(50% + ' + bowX + 'px)';
+        tile.append(ring);
+        effects.push(animate(ring, [
+          {opacity:1, transform:'translate(-50%,-50%) scale(.15)'},
+          {opacity:.95, transform:'translate(-50%,-50%) scale(.85)',offset:.4},
+          {opacity:0, transform:'translate(-50%,-50%) scale(1.35)'}
+        ],320).finally(()=>ring.remove()));
+        effects.push(playModelFrames(unit,'nyo-full-release',[{transform:'none'},{transform:translate(-sign*4,1),offset:.3},{transform:'none'}],320));
+      }
+      effects.push(animate(arrow,[{transform:translate(bowX,0)+rotation},{transform:translate(x,y)+rotation}],charged ? 170 : 210)
+        .finally(()=>arrow.remove()));
+      await Promise.all(effects);
+
 
     }
     const kind = damage === null ? 'dodge' : stomp || rush ? 'shock' : charged ? 'power' :

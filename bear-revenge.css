@@ -253,3 +253,6 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .skill-caption.above-kyan { bottom:230%; }
 
 .aura-sidestep, .effect-sidestep { --effect-color: #92e7de; }
+
+.power-arrow { width:2.3rem; height:.24rem; background:#fff2a8; box-shadow:0 0 9px 3px #ffb83d }
+.power-release-ring { position:absolute; top:5%; width:42%; height:100%; box-sizing:border-box; z-index:16; pointer-events:none; border:3px solid #fffbd2; border-radius:50%; box-shadow:0 0 6px 2px #ffb642,inset 0 0 5px #ffca68; }
