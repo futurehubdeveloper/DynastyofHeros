@@ -257,3 +257,5 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 
 .power-release-burst { position:absolute; top:5%; width:0; height:0; z-index:16; pointer-events:none; font-size:clamp(14px,1.6vw,26px) }
 .power-release-ring { position:absolute; width:.85em; height:1.9em; box-sizing:border-box; border:2px solid #fff9ce; border-radius:50%; box-shadow:0 0 5px 2px #ffb642,inset 0 0 4px #ffca68 }
+.power-release-ring.near-ring { width:.56em; height:1.25em }
+.power-release-ring.far-ring { left:1.3em }

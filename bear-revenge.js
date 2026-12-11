@@ -496,13 +496,16 @@
         burst.style.transform = rotation.trim();
         const ring = document.createElement('i');
         ring.className = 'power-release-ring';
-        burst.append(ring);
+        const outerRing = ring.cloneNode();
+        ring.classList.add('near-ring');
+        outerRing.classList.add('far-ring');
+        burst.append(ring, outerRing);
         tile.append(burst);
-        effects.push(animate(ring, [
+        effects.push(Promise.all([ring, outerRing].map(element => animate(element, [
           {opacity:1, transform:'translate(-50%,-50%) scale(.35)'},
           {opacity:.92, transform:'translate(-50%,-50%) scale(.85)',offset:.4},
           {opacity:0, transform:'translate(-50%,-50%) scale(1.15)'}
-        ],320).finally(()=>burst.remove()));
+        ],320))).finally(()=>burst.remove()));
         effects.push(playModelFrames(unit,'nyo-full-release',[{transform:'none'},{transform:translate(-sign*4,1),offset:.3},{transform:'none'}],320));
       }
       effects.push(animate(arrow,[{transform:translate(bowX,0)+rotation},{transform:translate(x,y)+rotation}],charged ? 170 : 210)
