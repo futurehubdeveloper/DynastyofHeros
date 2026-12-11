@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
   <link rel="stylesheet" href="tactics-hud.css?v=shared-menu">
-  <link rel="stylesheet" href="bear-revenge.css?v=brother-war-cries">
+  <link rel="stylesheet" href="bear-revenge.css?v=map-camera">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
   <script defer src="village-battle.js?v=support-cooldowns"></script>
   <script defer src="bear-revenge.js?v=kyan-approved-skills"></script>
+  <script defer src="bear-camera.js"></script>
 </head>
 <body>
   <main>
@@ -18,7 +19,13 @@
     </header>
     <div class="battle-layout">
       <div class="battle-map">
-        <div class="map-scroll">
+        <div class="camera-controls" role="group" aria-label="Map camera">
+          <button id="zoom-out" aria-label="Zoom out">−</button>
+          <output id="map-zoom">100%</output>
+          <button id="zoom-in" aria-label="Zoom in">+</button>
+          <button id="fit-map">Fit map</button>
+        </div>
+        <div class="map-scroll" tabindex="0" aria-label="Map view. Zoom with the wheel or buttons. Drag, swipe or use arrow keys to pan.">
       <div id="battlefield" aria-label="Forest clearing battlefield">
         <section id="battle-talk" class="battle-talk" aria-label="Mission dialogue" hidden>
           <img id="talk-face" alt="">

@@ -242,3 +242,11 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .has-valor .unit-sprite { filter:drop-shadow(0 0 6px #ffda80) drop-shadow(0 2px 2px #20170d); }
 .has-brave .unit-sprite { filter:drop-shadow(0 0 6px #8ccfff) drop-shadow(0 2px 2px #20170d); }
 .has-valor.has-brave .unit-sprite { filter:drop-shadow(0 0 5px #ffda80) drop-shadow(0 0 4px #8ccfff); }
+
+.camera-controls { display:flex; align-items:center; justify-content:flex-end; gap:.4rem; margin-bottom:.35rem }
+#map-zoom { min-width:4ch; text-align:center; font-variant-numeric:tabular-nums }
+.map-scroll { padding:0; aspect-ratio:2.25; overflow:auto; scrollbar-width:none; overscroll-behavior:contain; }
+.map-scroll::-webkit-scrollbar { display:none }
+.map-scroll #battlefield { width:var(--map-width,100%); height:var(--map-width,100%); grid-template-columns:repeat(18,minmax(0,1fr)); grid-template-rows:repeat(10,minmax(0,1fr)); }
+.map-scroll .tile { min-width:0; min-height:0; aspect-ratio:auto }
+.map-scroll.dragging { cursor:grabbing; user-select:none }
