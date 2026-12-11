@@ -11,6 +11,7 @@
     valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, manaRate: .15, bonus: 'Team ATK and DEF +10%' },
     brave: { name: 'Cheer', duration: 5, cooldown: 5, manaRate: .15, bonus: 'Team DEF +50% and 50% chance of 2× damage' },
     patch: { name: 'Patch', range: 5, healing: 150, mana: 75 },
+    sidestep: { name: 'Sidestep', duration: 3, cooldown: 5, dodge: .2, manaRate: .1, selfOnly: true, bonus: 'Personal dodge 20%' },
     pray: { name: 'Pray', duration: 3, cooldown: 5, bonus: 'Team heals 100 HP each turn and gains 20% dodge', healing: 100, dodge: .2, manaRate: .1 },
   };
   const rapidVolley = { range: () => 6, power: () => 1, mana: .25, strikes: 3, criticalChance: .2, criticalPower: 1.5 };
@@ -53,7 +54,7 @@
   function makeUnit(id, name, level, rank, x, y, art, techniques, base = standardStats, enemy = false) {
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
     return { id, name, level, rank, x, y, art, techniques, enemy, hp, mp, maxHp: hp, maxMp: mp,
-      buffs: { valor: 0, brave: 0, pray: 0 }, readyOn: {},
+      buffs: { valor: 0, brave: 0, pray: 0, sidestep: 0 }, readyOn: {},
       get str() { return Math.round(attack * (this.buffs.valor > turn ? 1.1 : 1)); },
       get def() {
         const valor = this.buffs.valor > turn ? 1.1 : 1;
@@ -67,7 +68,7 @@
     units = [
       makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'shoulderBreak', 'valor']),
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
-      makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots'], [10, 10, 6, 4]),
+      makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots', 'sidestep'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot', 'arrowRain'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
       makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch', 'pray'], [6, 15, 3, 4]),
@@ -135,7 +136,8 @@
     return duringMotion(async () => {
       const skill = support[key];
       await castMotion(unit, key);
-      active(false).forEach(ally => { ally.buffs[key] = turn + skill.duration; });
+      const recipients = skill.selfOnly ? [unit] : active(false);
+      recipients.forEach(ally => { ally.buffs[key] = turn + skill.duration; });
       unit.acted = true;
       unit.mp -= supportCost(unit, key);
       unit.readyOn[key] = turn + skill.cooldown;
@@ -145,7 +147,7 @@
       if (heals.length) status += ' Pray restores ' + totalHealed(heals) + ' HP across the team.';
       render();
       const healing = new Map(heals.map(({ally, amount}) => [ally, amount]));
-      await Promise.all(active(false).map(ally => {
+      await Promise.all(recipients.map(ally => {
         const amount = healing.get(ally);
         return cry ? shieldCue(ally, key) : impactCue(ally, key, amount ? '+' + amount + ' HP' : skill.name);
       }));
@@ -304,6 +306,16 @@
   }
 
   async function castMotion(unit, key) {
+    if (key === 'sidestep') {
+      const sprite = spriteFor(unit);
+      const sign = sprite.classList.contains('mirrored') ? -1 : 1;
+      return animate(sprite, [
+        {transform:'none'},
+        {transform:'translateY(3px) scaleY(.96)', offset:.2},
+        {transform:translate(-sign * 19, -6) + ' rotate(' + (-sign * 7) + 'deg)', offset:.48},
+        {transform:'none'}
+      ], 430);
+    }
     if (battleCries[key]) return warCry(unit, key);
     const name = cue(unit, 'skill-caption', support[key].name);
     const gestures = {
@@ -556,7 +568,9 @@
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
     if (unit.id === 'kyan' && dx) unit.enemyFacing = Math.sign(dx);
-    if (target.buffs.pray > turn && Math.random() < support.pray.dodge) {
+    const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
+      target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
+    if (dodge && Math.random() < dodge) {
       render();
       await fightMotion(unit, target, key, null);
       return target.name + ' dodges ' + unit.name + '’s ' + (key === 'attack' ? 'attack' : skills[key].name) + '.';
@@ -805,7 +819,7 @@
       dx && (unit.enemy ? dx > 0 : dx < 0);
     if (escaping || mirrored) sprite.classList.add('mirrored');
     tile.append(sprite);
-    for (const key of ['pray', 'valor', 'brave']) {
+    for (const key of ['pray', 'valor', 'brave', 'sidestep']) {
       if (unit.buffs[key] > turn) cue(unit, 'skill-aura aura-' + key);
     }
     if (unit.dazeTurns) cue(unit, 'skill-daze', '✦');

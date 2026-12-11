@@ -251,3 +251,5 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .map-scroll .tile { min-width:0; min-height:0; aspect-ratio:auto }
 .map-scroll.dragging { cursor:grabbing; user-select:none }
 .skill-caption.above-kyan { bottom:230%; }
+
+.aura-sidestep, .effect-sidestep { --effect-color: #92e7de; }
