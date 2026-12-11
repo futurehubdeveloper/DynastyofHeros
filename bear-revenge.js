@@ -65,7 +65,7 @@
 
   function setup() {
     units = [
-      makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'poke', 'valor']),
+      makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'shoulderBreak', 'valor']),
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot', 'arrowRain'], [10, 10, 6, 4]),
@@ -269,8 +269,12 @@
     const duration = isCheer ? 1050 : 840;
     const name = isCheer ? null : cue(unit, 'skill-caption', support[key].name);
     const shout = isCheer ? null : cue(unit, 'war-cry-shout', battleCries[key]);
+    if (unit.id === 'kan' && key === 'valor') {
+      name?.classList.add('above-kyan');
+      if (shout) shout.style.bottom = '184%';
+    }
     const wave = cue(unit, 'war-cry-wave wave-' + key);
-    if (sprite && !isCheer) sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
+    if (sprite && !isCheer && unit.id !== 'kan') sprite.src = 'assets/game/bear-revenge/' + unit.art + '-war-cry.webp';
     try {
       const gesture = isCheer ? [
         {transform:'none'}, {transform:'scale(.99,.97)', offset:.22},
@@ -281,6 +285,7 @@
       ];
       await Promise.all([
         (async () => {
+          if (unit.id === 'kan' && key === 'valor' && await playModelFrames(unit, 'kan-full-valor', gesture, duration)) return;
           if (isCheer && unit.id === 'kyan' && await playModelFrames(unit, kyanCheerClip,
               [{transform:'none'}, {transform:'none'}], duration)) return;
           await animate(sprite, gesture, duration);
@@ -317,12 +322,12 @@
   const modelFrameCounts = {
     [kyanCheerClip]: 6, [kyanChopClip]: 8, [kyanPokeClip]: 6,
     slap: 12, rush: 8, impact: 10, stomp: 12,
-    'kan-slash': 12, 'htoo-stab': 12, 'htoo-shot': 12,
+    'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-stab': 12, 'htoo-shot': 12,
     'nyo-shot': 12, 'nyo-power': 16, 'nyo-rapid': 16, 'nyo-rain': 16,
     'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
   };
   const heroStrikeClips = {
-    kan: { attack:'kan-slash', chop:'kan-slash' },
+    kan: { attack:'kan-full-chop', chop:'kan-full-chop', shoulderBreak:'kan-full-shoulder' },
     kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
     htoo: { stab:'htoo-stab', multiShots:'htoo-shot' },
     nyo: { attack:'nyo-shot', power:'nyo-power', rapidShot:'nyo-rapid' },
@@ -366,7 +371,11 @@
       actor.style.height = '175%';
       actor.style.bottom = '2%';
     }
-    if (clip.startsWith('kyan-rig-')) {
+    if (clip.startsWith('kan-full-')) {
+      actor.style.height = '199%';
+      actor.style.aspectRatio = '320 / 224';
+      actor.style.bottom = '7%';
+    } else if (clip.startsWith('kyan-rig-')) {
       actor.style.cssText = kyanRigLayout;
       if (clip.startsWith('kyan-rig-full-')) {
         actor.style.height = '218.75%';
@@ -384,7 +393,7 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = (walkFrames || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
+      const runtime = (walkFrames || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
       if (runtime) {
         const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
         if (played) return true;
@@ -408,7 +417,7 @@
   async function fightMotion(unit, target, key, damage, firstHit = true) {
     const [x, y] = offset(unit, target);
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
-    if (unit.id === 'kyan' && name) name.classList.add('above-kyan');
+    if (['kan','kyan'].includes(unit.id) && name) name.classList.add('above-kyan');
     const stomp = key === 'buttStomp';
     const heavy = stomp || ['chop', 'heavyChop', 'hurricaneChop', 'bigSlap'].includes(key);
     const charged = key === 'power';
@@ -438,7 +447,7 @@
     const played = volleyContinues || (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        charged || key === 'rapidShot' ? 660 : unit.id === 'kyan' ? (key === 'chop' ? 780 : 520) : 390));
+        charged || key === 'rapidShot' ? 660 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
