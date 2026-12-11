@@ -488,30 +488,21 @@
       tile.append(arrow);
       const effects = [];
       if (charged) {
-        arrow.classList.add('power-arrow');
         const burst = document.createElement('span');
         burst.className = 'power-release-burst';
         burst.setAttribute('aria-hidden','true');
-        burst.style.left = 'calc(50% + ' + bowX + 'px)';
+        // Leave a visible gap beyond the bow even as the ring expands.
+        burst.style.left = 'calc(50% + ' + (bowX + sign * tile.clientHeight * .29) + 'px)';
         burst.style.transform = rotation.trim();
         const ring = document.createElement('i');
         ring.className = 'power-release-ring';
-        const flash = document.createElement('i');
-        flash.className = 'power-release-flash';
-        burst.append(ring, flash);
+        burst.append(ring);
         tile.append(burst);
-        effects.push(Promise.all([
-          animate(ring, [
-            {opacity:1, transform:'translate(-50%,-50%) scale(.15)'},
-            {opacity:1, transform:'translate(-48%,-50%) scale(.85)',offset:.28},
-            {opacity:0, transform:'translate(-33%,-50%) scale(1.5)'}
-          ],360),
-          animate(flash, [
-            {opacity:1,transform:'scale(.2,.6)'},
-            {opacity:1,transform:'scale(1,1)',offset:.2},
-            {opacity:0,transform:'scale(1.35,.45)'}
-          ],200)
-        ]).finally(()=>burst.remove()));
+        effects.push(animate(ring, [
+          {opacity:1, transform:'translate(-50%,-50%) scale(.35)'},
+          {opacity:.92, transform:'translate(-50%,-50%) scale(.85)',offset:.4},
+          {opacity:0, transform:'translate(-50%,-50%) scale(1.15)'}
+        ],320).finally(()=>burst.remove()));
         effects.push(playModelFrames(unit,'nyo-full-release',[{transform:'none'},{transform:translate(-sign*4,1),offset:.3},{transform:'none'}],320));
       }
       effects.push(animate(arrow,[{transform:translate(bowX,0)+rotation},{transform:translate(x,y)+rotation}],charged ? 170 : 210)
