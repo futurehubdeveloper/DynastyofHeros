@@ -253,13 +253,13 @@ function slipPose(unit) {
   const scale=h/sh;
   return {img,h,facing,cue:{x:p.x+facing*(cueX-foot)*scale,y:p.y-h+cueY*scale}};
 }
+const defeatMarker = new Image();
+defeatMarker.onload = () => { if (battle) paint(); };
+defeatMarker.src = 'assets/game/defeated-marker.svg';
 function drawUnit(u) {
   if (u.hp <= 0 && !(visual?.kind==='strike' && visual.target===u && visual.t<.46)) {
-    const img=sprites.get(u.model), p=project(u.x,u.y);
-    if (!img?.naturalWidth) return;
-    const [sx,sy,sw,sh]=poseFrames[img.dataset.pose], h=unitHeight[u.model]*.83, w=h*sw/sh;
-    ctx.save();ctx.translate(p.x,p.y-w*.25);ctx.rotate(u.facing*Math.PI*.48);
-    ctx.drawImage(img,sx,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();
+    const p=project(u.x,u.y);
+    if (defeatMarker.naturalWidth) ctx.drawImage(defeatMarker,p.x-25,p.y-48,50,50);
     return;
   }
   const {p,hit,rotation,lift}=pose(u), active=selected===u && !u.enemy;
@@ -474,17 +474,12 @@ function drawStatus(unit,p,height) {
     }
   }
   if (unit.dazed) {
-    const r=Math.max(3,height*.043);
-    for (const offset of [-.048,.055]) {
-      const x=p.x+unit.facing*height*(.10+offset), y=p.y-height*.78;
-      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#fff1c2';ctx.fill();
-      ctx.beginPath();
-      for(let i=0;i<=36;i++){
-        const angle=time*2+i*.28, radius=r*.92*i/36;
-        const px=x+radius*Math.cos(angle),py=y+radius*Math.sin(angle);
-        if(i) ctx.lineTo(px,py); else ctx.moveTo(px,py);
-      }
-      ctx.strokeStyle='#522956';ctx.lineWidth=1.2;ctx.stroke();
+    ctx.font='bold 15px Georgia';ctx.textAlign='center';ctx.lineWidth=2;
+    ctx.fillStyle='#ffe473';ctx.strokeStyle='#563817';
+    for(let i=0;i<3;i++){
+      const angle=time*1.8+i*Math.PI*2/3;
+      const x=p.x+15*Math.cos(angle), y=p.y-height+4*Math.sin(angle);
+      ctx.strokeText('★',x,y);ctx.fillText('★',x,y);
     }
   }
   ctx.restore();

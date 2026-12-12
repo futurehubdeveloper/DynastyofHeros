@@ -906,12 +906,11 @@
     tile.replaceChildren();
     tile.classList.remove('occupied');
     for (const [index, body] of bodies.entries()) {
-      const prone = document.createElement('img');
-      prone.src = 'assets/game/bear-revenge/' + body.art + '.webp';
-      prone.alt = body.name + ' · Defeated';
-      prone.className = 'defeated-sprite';
-      prone.style.cssText = 'position:absolute;width:95%;height:125%;object-fit:contain;left:2%;bottom:-34%;pointer-events:none;transform:translateY(' + Math.min(index,3)*3 + 'px) rotate(' + (body.enemy ? 84 : -84) + 'deg);';
-      tile.append(prone);
+      const marker = document.createElement('img');
+      marker.src = 'assets/game/defeated-marker.svg';
+      marker.alt = body.name + ' · Defeated';
+      marker.style.cssText = 'position:absolute;width:80%;height:95%;object-fit:contain;left:10%;bottom:5%;pointer-events:none;transform:translateX(' + Math.min(index,3)*4 + 'px)';
+      tile.append(marker);
     }
     if (!unit) return;
     const sprite = document.createElement('img');
@@ -941,21 +940,20 @@
       if (unit.buffs[key] > turn) cue(unit, 'skill-aura aura-' + key);
     }
     if (unit.dazeTurns && standing(unit)) {
-      const eyes = document.createElement('span');
-      eyes.setAttribute('aria-label', 'Dazed');
-      const animal = unit.enemy && unit.id !== 'bro';
-      const eyeX = unit.enemy ? (animal ? 23 : 40) : 55;
-      const eyeY = animal ? (unit.id==='ms' ? 95 : 112) : unit.id==='bro' ? 160 : 133;
-      eyes.style.cssText = 'position:absolute;pointer-events:none;z-index:2;display:flex;gap:1px;left:' +
-        (mirrored ? 100-eyeX : eyeX) + '%;bottom:' + eyeY + '%;transform:translateX(-50%);';
-      for (let i=0;i<2;i++) {
-        const eye=document.createElement('span');
-        eye.style.cssText='width:.6em;height:.6em;border-radius:50%;background:#fff1c2;color:#522956;text-align:center;font:bold clamp(8px,1vw,15px)/.62 Georgia;';
-        eye.style.backgroundImage = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M8 8c0-2 3-2 3 0 0 4-6 4-6 0 0-6 9-6 9 0 0 8-12 8-12 0%27 fill=%27none%27 stroke=%27%23522956%27 stroke-width=%271.5%27/%3E%3C/svg%3E")';
-        eyes.append(eye);
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) eye.animate?.([{rotate:'0deg'},{rotate:'360deg'}],{duration:1200,iterations:Infinity});
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      for (let i=0; i<3; i++) {
+        const star = document.createElement('span');
+        star.textContent = '★';
+        star.setAttribute('aria-hidden', 'true');
+        star.style.cssText = 'position:absolute;z-index:2;pointer-events:none;color:#ffe473;text-shadow:0 1px 2px #563817;bottom:' + (unit.id==='bro' ? 198 : 155) + '%;left:50%';
+        const orbit = Array.from({length:13}, (_,k) => {
+          const angle = Math.PI*2*(i/3+k/12);
+          return {transform:'translate(-50%,50%) translate(' + 1.1*Math.cos(angle) + 'em,' + .35*Math.sin(angle) + 'em)'};
+        });
+        star.style.transform = orbit[0].transform;
+        tile.append(star);
+        if (!still) star.animate?.(orbit,{duration:1450,iterations:Infinity});
       }
-      tile.append(eyes);
     }
     if (unit.defending && !escaping && unit !== fallen) {
       const guard = document.createElement('span');
