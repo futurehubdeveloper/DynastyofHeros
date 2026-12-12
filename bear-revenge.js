@@ -56,11 +56,13 @@
     const [hp, mp, attack, defense] = base.map(value => value * level * ranks[rank]);
     return { id, name, level, rank, x, y, art, techniques, enemy, hp, mp, maxHp: hp, maxMp: mp,
       buffs: { valor: 0, brave: 0, pray: 0, sidestep: 0 }, readyOn: {},
-      get str() { return Math.round(attack * (this.buffs.valor > turn ? 1.1 : 1)); },
+      frenzyUntil: 0,
+      get frenzyMultiplier() { return this.frenzyUntil > turn ? 1.1 : 1; },
+      get str() { return Math.round(attack * this.frenzyMultiplier * (this.buffs.valor > turn ? 1.1 : 1)); },
       get def() {
         const valor = this.buffs.valor > turn ? 1.1 : 1;
         const brave = this.buffs.brave > turn ? 1.5 : 1;
-        return Math.round(defense * valor * brave * (this.defending ? 1.3 : 1));
+        return Math.round(defense * this.frenzyMultiplier * valor * brave * (this.defending ? 1.3 : 1));
       },
       heading: [enemy ? -1 : 1, 0], dazeTurns: 0, moved: false, acted: false, defending: false };
   }
@@ -569,7 +571,7 @@
       rainArrow(center, [x + 25, -145 - i * 18], [x, 10], 100, 240 + i * 35)));
     const impacts = targets.map(target => {
       const amount = damage(unit, target, 'arrowRain') * (critical ? 2 : 1);
-      target.hp = Math.max(0, target.hp - amount);
+      applyDamage(target, amount);
       const hit = document.createElement('span');
       hit.className = 'battle-hit';
       hit.textContent = '−' + amount;
@@ -623,7 +625,7 @@
       anyCritical ||= arrowCritical;
       render();
       await fightMotion(unit, target, key, amount, hits.length === 0);
-      target.hp = Math.max(0, target.hp - amount);
+      applyDamage(target, amount);
       hits.push(amount);
     }
     const effects = [];
@@ -772,7 +774,19 @@
     return lane;
   }
 
-  const rollUnlocked = unit => unit.id === 'bro' && unit.hp > 0 && unit.hp < 10;
+  function applyDamage(target, amount) {
+    const before = target.hp;
+    target.hp = Math.max(0, before - amount);
+    const crossesThreshold = target.id === 'bro' && target.hp > 0 &&
+      before * 10 >= target.maxHp && target.hp * 10 < target.maxHp;
+    const losesPartner = target.id === 'ms' && before > 0 && target.hp === 0;
+    if (crossesThreshold || losesPartner) {
+      const bear = units.find(unit => unit.id === 'bro');
+      if (bear && standing(bear)) bear.frenzyUntil = turn + 3;
+    }
+  }
+
+  const rollUnlocked = unit => unit.id === 'bro' && standing(unit) && unit.frenzyUntil > turn;
 
   async function rollingStone(unit, lane) {
     const tile = tileFor(unit), sprite = spriteFor(unit);
@@ -802,7 +816,7 @@
         const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
           target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
         const amount = Math.random() < dodge ? 0 : damage(unit, target, 'rollingStone');
-        target.hp = Math.max(0, target.hp - amount);
+        applyDamage(target, amount);
         notes.push(target.name + (amount ? ' −' + amount + ' HP' : ' dodged'));
         cues.push(impactCue(target, 'impact', amount ? '−' + amount : 'Dodge'));
       }
@@ -936,6 +950,10 @@
       dx && (unit.enemy ? dx > 0 : dx < 0);
     if (escaping || mirrored) sprite.classList.add('mirrored');
     tile.append(sprite);
+    if (unit.frenzyUntil > turn) {
+      const badge = cue(unit, 'skill-caption', 'Frenzy');
+      badge.style.bottom = '205%';
+    }
     for (const key of ['pray', 'valor', 'brave', 'sidestep']) {
       if (unit.buffs[key] > turn) cue(unit, 'skill-aura aura-' + key);
     }
@@ -1051,6 +1069,7 @@
     const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
       .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
     if (unit.dazeTurns) effects.push('Dazed');
+    if (unit.frenzyUntil > turn) effects.push('Frenzy · +10% ATK and DEF · ' + (unit.frenzyUntil - turn) + ' turns');
     if (rollUnlocked(unit)) effects.push('Rolling Stone · ready');
     if (unit.defending) effects.push('Defending (+30% DEF)');
     get('unit-effects').textContent = effects.join(' · ');
