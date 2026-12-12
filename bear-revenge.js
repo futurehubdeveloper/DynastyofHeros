@@ -791,9 +791,12 @@
         return {transform: translate(x, y) + ' rotate(' + direction * step * 180 + 'deg) scale(.82)'};
       };
       let previous = pose(unit, 0);
-      for (const [index, point] of lane.entries()) {
-        const next = pose(point, index + 1);
-        await animate(sprite, [previous, next], 185);
+      const path = [unit, ...lane];
+      for (let tick = 1; tick <= 2 * lane.length; tick++) {
+        const step = tick <= lane.length ? tick : 2 * lane.length - tick;
+        const point = path[step];
+        const next = pose(point, step);
+        await animate(sprite, [previous, next], tick <= lane.length ? 185 : 145);
         previous = next;
         const target = at(point.x, point.y);
         if (!target || target.enemy === unit.enemy) continue;
@@ -804,7 +807,6 @@
         notes.push(target.name + (amount ? ' −' + amount + ' HP' : ' dodged'));
         cues.push(impactCue(target, 'impact', amount ? '−' + amount : 'Dodge'));
       }
-      await animate(sprite, [previous, pose(unit, 0)], lane.length * 145);
       await Promise.all(cues);
     } finally {
       sprite.src = original;
@@ -915,7 +917,7 @@
       sprite.style.cssText = 'height:199%;width:auto;aspect-ratio:320 / 224;left:50%;bottom:7%;translate:-50% 0;';
     }
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
-      art = unit.id === 'kyan' ? 'kyan-approved-def' : unit.art + '-defend';
+      art = unit.id === 'bro' ? 'bro-bear-grin' : unit.id === 'kyan' ? 'kyan-approved-def' : unit.art + '-defend';
       sprite.classList.add('guarding');
     }
     if (unit.id === 'kyan') sprite.style.cssText = kyanRigLayout;
