@@ -28,6 +28,7 @@
     heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
     hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
+    rollingStone: { name: 'Rolling Stone', range: () => 3, power: () => 2, cooldown: 3 },
     buttStomp: { name: 'Butt Stomp', range: () => 1, power: () => 2 },
     bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
     slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
@@ -96,7 +97,7 @@
   const clearTile = (x, y) => x >= 0 && x < width && y >= 0 && y < height &&
     !blocked.has(squareKey(x, y)) && !at(x, y);
   const cost = (unit, key) => {
-    if (key === 'attack') return 0;
+    if (key === 'attack' || key === 'rollingStone') return 0;
     return skills[key].mana ? Math.ceil(unit.maxMp * skills[key].mana) : skillCost(unit);
   };
   const damage = (unit, target, key) => damageAtPower(unit, target, skills[key].power(unit, target));
@@ -761,7 +762,72 @@
     }
   }
 
+  function rollingLane(unit, dx, dy) {
+    const lane = [];
+    for (let step = 1; step <= 3; step++) {
+      const x = unit.x + dx * step, y = unit.y + dy * step;
+      if (x < 0 || y < 0 || x >= width || y >= height || blocked.has(squareKey(x, y))) break;
+      lane.push({x, y});
+    }
+    return lane;
+  }
+
+  const rollUnlocked = unit => unit.id === 'bro' && unit.hp > 0 && unit.hp < 10;
+
+  async function rollingStone(unit, lane) {
+    const tile = tileFor(unit), sprite = spriteFor(unit);
+    const label = cue(unit, 'skill-caption', 'Rolling Stone');
+    const original = sprite.src, layer = tile.style.zIndex;
+    const notes = [], cues = [];
+    unit.acted = true;
+    unit.readyOn.rollingStone = turn + skills.rollingStone.cooldown;
+    try {
+      sprite.src = 'assets/game/bear-revenge/bro-bear-roll.webp';
+      await sprite.decode().catch(() => {});
+      tile.style.zIndex = '20';
+      const direction = Math.sign(lane[0].x - unit.x || lane[0].y - unit.y);
+      const pose = (point, step) => {
+        const [x, y] = offset(unit, point);
+        return {transform: translate(x, y) + ' rotate(' + direction * step * 180 + 'deg) scale(.82)'};
+      };
+      let previous = pose(unit, 0);
+      for (const [index, point] of lane.entries()) {
+        const next = pose(point, index + 1);
+        await animate(sprite, [previous, next], 185);
+        previous = next;
+        const target = at(point.x, point.y);
+        if (!target || target.enemy === unit.enemy) continue;
+        const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
+          target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
+        const amount = Math.random() < dodge ? 0 : damage(unit, target, 'rollingStone');
+        target.hp = Math.max(0, target.hp - amount);
+        notes.push(target.name + (amount ? ' −' + amount + ' HP' : ' dodged'));
+        cues.push(impactCue(target, 'impact', amount ? '−' + amount : 'Dodge'));
+      }
+      await animate(sprite, [previous, pose(unit, 0)], lane.length * 145);
+      await Promise.all(cues);
+    } finally {
+      sprite.src = original;
+      tile.style.zIndex = layer;
+      label.remove();
+    }
+    if (!active(!unit.enemy).length) {
+      result = unit.enemy ? 'defeat' : 'victory';
+      dialogueStep = 0;
+    }
+    return unit.name + ' uses Rolling Stone. ' + notes.join(', ') + '.';
+  }
+
   async function animalAttack(enemy, allies) {
+    if (rollUnlocked(enemy) && (enemy.readyOn.rollingStone || 0) <= turn) {
+      let best = [], most = 0;
+      for (const [dx, dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const lane = rollingLane(enemy, dx, dy);
+        const count = lane.filter(p => allies.some(a => a.x === p.x && a.y === p.y)).length;
+        if (count > most) { most = count; best = lane; }
+      }
+      if (most) return rollingStone(enemy, best);
+    }
     const techniques = enemy.id === 'bro' && turn % 2 === 0 ?
       ['madRush', 'bigSlap', 'buttStomp'] : enemy.techniques;
     for (const key of [...techniques, 'attack']) {
@@ -962,6 +1028,8 @@
     const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
       .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
     if (unit.dazeTurns) effects.push('Dazed');
+    if (rollUnlocked(unit)) effects.push((unit.readyOn.rollingStone || 0) > turn ?
+      'Rolling Stone · ready turn ' + unit.readyOn.rollingStone : 'Rolling Stone · ready');
     if (unit.defending) effects.push('Defending (+30% DEF)');
     get('unit-effects').textContent = effects.join(' · ');
   }
