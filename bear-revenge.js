@@ -28,7 +28,7 @@
     heavyChop: { name: 'Heavy Chop', range: () => 1, power: () => 2, mana: .35 },
     hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
-    rollingStone: { name: 'Rolling Stone', range: () => 3, power: () => 2, cooldown: 3 },
+    rollingStone: { name: 'Rolling Stone', range: () => 3, power: () => 2 },
     buttStomp: { name: 'Butt Stomp', range: () => 1, power: () => 2 },
     bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
     slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
@@ -780,7 +780,6 @@
     const original = sprite.src, layer = tile.style.zIndex;
     const notes = [], cues = [];
     unit.acted = true;
-    unit.readyOn.rollingStone = turn + skills.rollingStone.cooldown;
     try {
       sprite.src = 'assets/game/bear-revenge/bro-bear-roll.webp';
       await sprite.decode().catch(() => {});
@@ -821,7 +820,7 @@
   }
 
   async function animalAttack(enemy, allies) {
-    if (rollUnlocked(enemy) && (enemy.readyOn.rollingStone || 0) <= turn) {
+    if (rollUnlocked(enemy)) {
       let best = [], most = 0;
       for (const [dx, dy] of [[-1,0],[1,0],[0,-1],[0,1]]) {
         const lane = rollingLane(enemy, dx, dy);
@@ -1030,8 +1029,7 @@
     const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
       .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
     if (unit.dazeTurns) effects.push('Dazed');
-    if (rollUnlocked(unit)) effects.push((unit.readyOn.rollingStone || 0) > turn ?
-      'Rolling Stone · ready turn ' + unit.readyOn.rollingStone : 'Rolling Stone · ready');
+    if (rollUnlocked(unit)) effects.push('Rolling Stone · ready');
     if (unit.defending) effects.push('Defending (+30% DEF)');
     get('unit-effects').textContent = effects.join(' · ');
   }
