@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
   <link rel="stylesheet" href="tactics-hud.css?v=shared-menu">
-  <link rel="stylesheet" href="bear-revenge.css?v=mango-chase">
+  <link rel="stylesheet" href="bear-revenge.css?v=nyo-endings">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
   <script defer src="village-battle.js?v=support-cooldowns"></script>
-  <script defer src="bear-revenge.js?v=mango-chase"></script>
+  <script defer src="bear-revenge.js?v=nyo-endings"></script>
   <script defer src="bear-camera.js?v=follow"></script>
 </head>
 <body>
@@ -25,7 +25,7 @@
           <button id="zoom-in" aria-label="Zoom in">+</button>
           <button id="fit-map">Fit map</button>
         </div>
-        <div class="map-scroll" tabindex="0" aria-label="Map view. Zoom with the wheel or buttons. Drag, swipe or use arrow keys to pan.">
+        <div class="scene-window"><div class="map-scroll" tabindex="0" aria-label="Map view. Zoom with the wheel or buttons. Drag, swipe or use arrow keys to pan.">
       <div id="battlefield" aria-label="Forest clearing battlefield">
         <section id="battle-talk" class="battle-talk" aria-label="Mission dialogue" hidden>
           <img id="talk-face" alt="">
@@ -33,6 +33,11 @@
           <button id="talk-next" type="button">Continue</button>
         </section>
       </div>
+        </div>
+          <section id="nyo-aside" aria-label="Nga Nyo" hidden>
+            <div class="aside-bubble"><strong>Nga Nyo</strong><p id="nyo-line" aria-live="polite"></p><button id="nyo-finish">Finish</button></div>
+            <div class="aside-portrait" aria-hidden="true"><img src="assets/game/bear-revenge/nga-nyo.webp" alt=""></div>
+          </section>
         </div>
         <nav id="roster" aria-label="Select an ally"></nav>
       </div>

@@ -252,3 +252,13 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
  #chapter-intro{padding-top:36vh;background:linear-gradient(to bottom,transparent 17%,#251c12f5 42%),url('assets/game/bear-revenge/mango-tree.webp') 75% top/auto 43vh no-repeat,#251c12}
  #chapter-intro article{width:100%}
 }
+
+.scene-window { position:relative; min-width:0; }
+#nyo-aside { position:absolute; right:.85rem; bottom:.4rem; z-index:30; display:flex; align-items:flex-end; max-width:calc(100% - 1.7rem); overflow:hidden; }
+#nyo-aside[hidden] { display:none; }
+.aside-bubble { position:relative; align-self:flex-start; margin:.4rem .35rem .8rem .2rem; padding:.75rem 1rem; background:#fff0be; color:#392915; border:2px solid #977047; border-radius:12px; font:1.05rem Georgia,serif; box-shadow:0 3px 0 #5b442a80; }
+.aside-bubble p {margin:.35rem 0 .65rem}
+.aside-bubble button {background:#f0d99a;color:#3c2b15}
+.aside-portrait {width:clamp(4rem,9vw,7rem);aspect-ratio:1;overflow:hidden}
+.aside-portrait img {display:block;width:125%;max-width:none;transform:scaleX(-1);transform-origin:center}
+@media(prefers-reduced-motion:no-preference){.aside-portrait{animation:nyo-peek .45s ease-out both}@keyframes nyo-peek{from{transform:translateY(100%) rotate(8deg)}to{transform:none}}}

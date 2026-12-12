@@ -45,8 +45,8 @@
     opening: [['than','Brothers! Run! Run!'], ['htoo','Yeah, yeah!'], ['kyan','……'],
       ['bro','Fatty! Don’t run!'], ['bro','Fatty, let me teach you how to be humble.'],
       ['than','Mom…'], ['kyan','Haha, let’s fight!']],
-    victory: [['than', 'Haha, let’s escape!']],
-    defeat: [['bro', 'Fatty, you will pay for it now!'], ['than', 'Mama…']],
+    victory: [['than','Haha, let’s go, brother!'], ['kyan','....'], ['htoo','Whatever.'], ['nyo','Idiots… but not bad.']],
+    defeat: [['bro','Fatty, apologise.'], ['than','Sorryyyy!'], ['nyo','Idiots… troublesome!!!']],
   };
   const tiles = [];
   let units, selected, action, turn, intro, result, status, fallen, dialogueStep, briefingMode, busy, inspecting, animals, skillsOpen;
@@ -1101,7 +1101,11 @@
 
   function renderDialogue() {
     const line = currentDialogue()[dialogueStep];
-    talk.hidden = chapter.open || chasing || briefing.open || !line;
+    const peek = Boolean(result && line?.[0] === 'nyo');
+    const aside = get('nyo-aside');
+    aside.hidden = !peek || briefing.open;
+    if (!aside.hidden) get('nyo-line').textContent = line[1];
+    talk.hidden = chapter.open || chasing || briefing.open || !line || peek;
     if (talk.hidden) return;
     const [id, words] = line;
     const speaker = units.find(unit => unit.id === id);
@@ -1153,7 +1157,7 @@
     const than = units.find(unit => unit.id === 'than');
     const victoryPosition = result === 'victory' ? dialoguePosition(than) : null;
     const endingLine = result && currentDialogue()[dialogueStep];
-    const endingSpeaker = endingLine ? units.find(unit => unit.id === endingLine[0]) : null;
+    const endingSpeaker = endingLine && endingLine[0] !== "nyo" ? units.find(unit => unit.id === endingLine[0]) : null;
     const speakerPosition = endingSpeaker ? dialoguePosition(endingSpeaker) : null;
     const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, 3) : new Map();
     for (const { tile, x, y } of tiles) {
@@ -1389,7 +1393,13 @@
     if(intro) return runBeat(dialogueStep+1);
     dialogueStep++;
     render();
-    if (talk.hidden) get('restart').focus({ preventScroll: true });
+    if (!get('nyo-aside').hidden) get('nyo-finish').focus({preventScroll:true});
+    else if (talk.hidden) get('restart').focus({ preventScroll: true });
+  });
+  get('nyo-finish').addEventListener('click', () => {
+    dialogueStep++;
+    render();
+    get('restart').focus({preventScroll:true});
   });
   get('end-turn').addEventListener('click', enemyTurn);
   get('restart').addEventListener('click', setup);
