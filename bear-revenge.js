@@ -29,6 +29,7 @@
     hurricaneChop: { name: 'Hurricane Chop', range: () => 1, power: () => 2, mana: .7, strikes: 3 },
     shoulderBreak: { name: 'Body Rush · ' + brotherTechniques.shoulderBreak.name, range: () => 1, power: () => 1.15 },
     rollingStone: { name: 'Rolling Stone', range: () => 3, power: () => 2 },
+    splash: { name:'Medicine Splash', range: () => 3, power: () => .5 },
     buttStomp: { name: 'Butt Stomp', range: () => 1, power: () => 2 },
     bigSlap: { name: 'Big Slap', range: () => 1, power: () => 2 },
     slap: { name: 'Slap', range: () => 1, power: () => 1.5 },
@@ -74,7 +75,7 @@
       makeUnit('htoo', 'Nga Htoo', 10, 'Master', 1, 1, 'nga-htoo', ['stab', 'multiShots', 'sidestep'], [10, 10, 6, 4]),
       makeUnit('nyo', 'Nga Nyo', 10, 'Master', 0, 4, 'nga-nyo', ['power', 'rapidShot', 'arrowRain'], [10, 10, 6, 4]),
       makeUnit('than', 'Nga Than', 10, 'Master', 3, 3, 'nga-than', ['heavyChop', 'hurricaneChop', 'shoulderBreak'], [15, 8, 7, 7]),
-      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch', 'pray'], [6, 15, 3, 4]),
+      makeUnit('pan', 'Mae Pan', 10, 'Master', 1, 5, 'mae-pan', ['patch', 'pray', 'splash'], [6, 15, 3, 4]),
       makeUnit('bro', 'Brother Bear', 15, 'Epic', 14, 3, 'bro-bear', ['madRush', 'buttStomp', 'bigSlap'], [15, 5, 5, 10], true),
       makeUnit('ms', 'Ms Bear', 12, 'Elite', 15, 4, 'ms-bear', ['slap'], animalStats, true),
       ...[[13, 1], [16, 2], [13, 5], [15, 6]].map(([x, y], index) =>
@@ -159,7 +160,7 @@
 
   function patch(unit, target) {
     return duringMotion(async () => {
-      await castMotion(unit, 'patch');
+      await castMotion(unit, 'patch', target);
       const amount = Math.min(target.maxHp - target.hp, support.patch.healing);
       target.hp += amount;
       unit.mp -= support.patch.mana;
@@ -308,7 +309,7 @@
     }
   }
 
-  async function castMotion(unit, key) {
+  async function castMotion(unit, key, target) {
     if (key === 'sidestep') {
       if (await playModelFrames(unit, 'htoo-full-stance', [{transform:'none'},{transform:'translateY(-3px)',offset:.5},{transform:'none'}], 480)) return;
       const sprite = spriteFor(unit);
@@ -327,7 +328,11 @@
       patch: [{transform:'translateY(-10px) rotate(-12deg)'}, {transform:'translateY(5px) rotate(13deg)', offset:.6}, {transform:'none'}],
     };
     const motion = async () => {
-      if (!await playModelFrames(unit, 'pan-' + key, [{transform:'none'}, {transform:'none'}], 660)) {
+      const [x,y] = target ? offset(unit,target) : [0,0];
+      const reach=target ? Math.max(0,1-tileFor(unit).clientWidth*.67/(Math.hypot(x,y)||1)) : 0;
+      const gesture=key==='patch' ? [{transform:'none'},{transform:translate(x*reach,y*reach-7),offset:.32},{transform:translate(x*reach,y*reach+4),offset:.68},{transform:'none'}] : gestures.pray;
+      if (target && x) spriteFor(unit).classList.toggle('mirrored',x<0);
+      if (!await paintedMotion(unit,key==='pray' ? [3,3] : [5,2,2,5],gesture,760)) {
         await animate(spriteFor(unit), gestures[key], 540);
       }
     };
@@ -354,9 +359,6 @@
     'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
   };
   const modelFrameLoads = new Map();
-  let skillModels;
-  const loadSkillModels = () => skillModels ||= import('./bear-skill-models.js?v=kyan-clips').catch(() => null);
-
   function modelFrameUrl(clip) {
     return 'assets/game/bear-revenge/model-' + clip + '.webp';
   }
@@ -413,12 +415,6 @@
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      const runtime = (walkFrames || clip === 'than-full-hurricane' || clip.startsWith('nyo-full-') || clip.startsWith('htoo-full-') || clip.startsWith('kan-full-') || clip.startsWith('kyan-rig-')) ? null : await Promise.race([loadSkillModels(), new Promise(resolve => setTimeout(() => resolve(null), 450))]);
-      if (runtime) {
-        const played = await runtime.play(clip, actor, movement, duration, () => { sprite.style.visibility = 'hidden'; }).catch(() => false);
-        if (played) return true;
-        sprite.style.visibility = '';
-      }
       if (!await loadModelFrames(clip, url)) return false;
       sprite.style.visibility = 'hidden';
       actor.style.background = 'no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '")';
@@ -430,6 +426,43 @@
       actor.remove();
       sprite.style.visibility = '';
       tile.style.zIndex = layer;
+    }
+    return true;
+  }
+
+  const paintedUrl = 'assets/game/bear-revenge/painted-actions.webp';
+  const paintedRows = {bro:0, ms:1, sambar0:2, sambar1:3, sambar2:4, sambar3:5, pan:6};
+  async function paintedMotion(unit, sequence, travel, duration, squashTarget = null) {
+    const sprite = spriteFor(unit);
+    if (!sprite || !sprite.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (!await loadModelFrames('painted-actions', paintedUrl)) return false;
+    await sprite.decode().catch(() => {});
+    const tile = tileFor(unit);
+    const row = paintedRows[unit.id];
+    const visibleHeight = Math.min(sprite.clientHeight, sprite.clientWidth * sprite.naturalHeight / sprite.naturalWidth) || tile.clientHeight;
+    const referenceHeight = row === 0 ? 180 : row === 1 ? 152 : row === 6 ? 176 : 169;
+    const height = visibleHeight * 192 / referenceHeight;
+    const carrier = document.createElement('span');
+    carrier.style.cssText = 'position:absolute;pointer-events:none;left:50%;translate:-50% 0;bottom:7%;height:' + height + 'px;width:' + height*256/192 + 'px';
+    const art = document.createElement('span');
+    art.style.cssText = 'display:block;width:100%;height:100%;background:no-repeat url("' + paintedUrl + '") 0% 0% / 800% 700%';
+    art.style.backgroundPositionY = row/6*100 + '%';
+    art.style.scale = sprite.classList.contains('mirrored') ? '-1 1' : '1 1';
+    carrier.append(art);
+    const layer = tile.style.zIndex;
+    tile.style.zIndex = '18';
+    tile.append(carrier);
+    sprite.style.visibility = 'hidden';
+    try {
+      const frames = sequence.map((column,i) => ({backgroundPositionX:column/7*100+'%', offset:i/(sequence.length-1), easing:'steps(1,end)'}));
+      const motions = [art.animate(frames,{duration}).finished, animate(carrier,travel,duration)];
+      if (squashTarget) motions.push(animate(spriteFor(squashTarget), [
+        {transform:'none'}, {transform:'none',offset:.54}, {transform:'scale(1.32,.22)',offset:.63},
+        {transform:'scale(1.32,.22)',offset:.81}, {transform:'scale(.96,1.08)',offset:.94}, {transform:'none'}
+      ],duration));
+      await Promise.all(motions);
+    } finally {
+      carrier.remove();sprite.style.visibility='';tile.style.zIndex=layer;
     }
     return true;
   }
@@ -454,16 +487,22 @@
     const thrust = ['stab', 'poke'].includes(key);
     const rush = ['madRush', 'shoulderBreak'].includes(key);
     const reach = (ranged ? -9 : rush ? 41 : thrust ? 30 : heavy ? 34 : 25) / (Math.hypot(x, y) || 1);
-    const bearClip = { bigSlap: 'slap', madRush: 'impact', buttStomp: 'stomp' }[key];
     const bearMotion = stomp ? [
-      {transform:'none'}, {transform:translate(x * .5, y * .5), offset:.35},
-      {transform:translate(x, y), offset:.59}, {transform:translate(x, y), offset:.87},
+      {transform:'none'}, {transform:translate(x * .5, y * .5 - tileFor(unit).clientHeight), offset:.35},
+      {transform:translate(x, y), offset:.59}, {transform:translate(x, y), offset:.81},
       {transform:'none'},
     ] : [
       {transform:'none'}, {transform:translate(x * .42, y * .42), offset:.58}, {transform:'none'},
     ];
     const heroClip = heroStrikeClips[unit.id]?.[key];
-    const played = (bearClip && await playModelFrames(unit, bearClip, bearMotion, stomp ? 780 : 560)) ||
+    const row = paintedRows[unit.id];
+    let poses;
+    if (row === 0) poses = stomp ? [6,7,7,7,7] : key === 'bigSlap' ? [4,4,5,5] : key === 'madRush' ? [6,6] : [0,5,0];
+    else if (row === 1) poses = key === 'slap' ? [5,5,6,6] : [0,4,0];
+    else if (row >= 2 && row <= 5) poses = [2,2,3,3,0];
+    else if (unit.id === 'pan') poses = key === 'splash' ? [5,5,6,6] : [0,0,1,1,0];
+    const paintedTravel = unit.id === 'pan' && key === 'splash' ? [{transform:'none'},{transform:'none'}] : bearMotion;
+    const played = (poses && await paintedMotion(unit,poses,paintedTravel,stomp ? 920 : 490,stomp && damage !== null ? target : null)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged || spin ? [{transform:'none'}, {transform:'none'}] : bearMotion,
         spin ? 360 : key === 'stab' ? 670 : charged ? 820 : key === 'rapidShot' ? 240 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
@@ -489,6 +528,12 @@
       {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.73},
       {transform:'none'},
     ], charged ? 580 : heavy ? 350 : thrust ? 165 : 240);
+    if (key === 'splash') {
+      const drop=cue(unit,'medicine-drop','');
+      drop.style.cssText='position:absolute;left:55%;bottom:85%;width:12px;height:8px;border-radius:60%;background:#8fe1ee;box-shadow:4px 2px 0 #d4f5ef';
+      try { await animate(drop,[{transform:'none'},{transform:translate(x/2,y/2-30)},{transform:translate(x,y)}],250); }
+      finally { drop.remove(); }
+    }
     if (ranged) {
       const arrow = document.createElement('span');
       arrow.className = 'battle-arrow';
@@ -608,11 +653,12 @@
     const dx = target.x - unit.x;
     const dy = target.y - unit.y;
     unit.heading = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    if (unit.id in paintedRows && dx) spriteFor(unit).classList.toggle('mirrored',unit.enemy ? dx>0 : dx<0);
     if (['htoo','kyan','nyo'].includes(unit.id) && dx) unit.enemyFacing = Math.sign(dx);
     if (key === 'arrowRain') { render(); return arrowRain(unit, target, critical); }
     const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
       target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
-    if (dodge && Math.random() < dodge) {
+    if (unit.blindUntil > turn || (dodge && Math.random() < dodge)) {
       render();
       await fightMotion(unit, target, key, null);
       return target.name + ' dodges ' + unit.name + '’s ' + (key === 'attack' ? 'attack' : skills[key].name) + '.';
@@ -629,6 +675,10 @@
       hits.push(amount);
     }
     const effects = [];
+    if (key==='splash' && standing(target) && Math.random()<.30) {
+      target.blindUntil=turn+1;
+      effects.push(target.name+' is blinded for one turn.');
+    }
     if (standing(target) && (key === 'buttStomp' || (key === 'madRush' && unit.id === 'bro'))) {
       target.dazeTurns = Math.max(target.dazeTurns, 1);
       effects.push(target.name + ' is dazed for one turn.');
@@ -688,7 +738,9 @@
       const kyanClip = columnStep === 0 ? kyanRigDepth : backstep ? kyanRigBackstep : kyanRigWalk;
       const walkClip = ['htoo','nyo'].includes(unit.id) ? unit.id + '-full-walk' : isKyan ? kyanClip : unit.id + '-walk';
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
-      const played = rush && unit.id === 'bro' ? await playModelFrames(unit, 'rush', travel, 195) :
+      const animal = unit.enemy && unit.id in paintedRows;
+      const gait = rush ? (unit.id==='bro' ? [6,6] : [2,3]) : unit.id.startsWith('sambar') ? [0,1,0] : [0,1,2,3,0];
+      const played = animal ? await paintedMotion(unit,gait,walk,rush ? 195 : 510) :
         Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420);
       if (!played) {
         await animate(sprite, travel, rush ? 105 : 175);
@@ -815,7 +867,7 @@
         if (!target || target.enemy === unit.enemy) continue;
         const dodge = Math.max(target.buffs.pray > turn ? support.pray.dodge : 0,
           target.buffs.sidestep > turn ? support.sidestep.dodge : 0);
-        const amount = Math.random() < dodge ? 0 : damage(unit, target, 'rollingStone');
+        const amount = unit.blindUntil > turn || Math.random() < dodge ? 0 : damage(unit, target, 'rollingStone');
         applyDamage(target, amount);
         notes.push(target.name + (amount ? ' −' + amount + ' HP' : ' dodged'));
         cues.push(impactCue(target, 'impact', amount ? '−' + amount : 'Dodge'));
@@ -938,6 +990,8 @@
     }
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
       art = unit.id === 'bro' ? 'bro-bear-grin' : unit.id === 'kyan' ? 'kyan-approved-def' : unit.art + '-defend';
+      if (unit.id === 'ms') art='ms-paw-guard';
+      if (unit.id === 'pan') art='pan-pouch-guard';
       sprite.classList.add('guarding');
     }
     if (unit.id === 'kyan') sprite.style.cssText = kyanRigLayout;
@@ -956,6 +1010,13 @@
     }
     for (const key of ['pray', 'valor', 'brave', 'sidestep']) {
       if (unit.buffs[key] > turn) cue(unit, 'skill-aura aura-' + key);
+    }
+    if (unit.blindUntil > turn && standing(unit)) {
+      const band = document.createElement('span');
+      band.setAttribute('aria-label','Blind');
+      const eyeX = unit.id==='bro' ? 40 : 23;
+      band.style.cssText='position:absolute;pointer-events:none;z-index:2;width:24%;height:10%;border-radius:40%;background:#211c1e;transform:translateX(-50%) rotate(-6deg);left:'+(mirrored?100-eyeX:eyeX)+'%;bottom:'+(unit.id==='bro'?160:unit.id==='ms'?95:112)+'%';
+      tile.append(band);
     }
     if (unit.dazeTurns && standing(unit)) {
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1069,6 +1130,7 @@
     const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
       .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
     if (unit.dazeTurns) effects.push('Dazed');
+    if (unit.blindUntil > turn) effects.push('Blind');
     if (unit.frenzyUntil > turn) effects.push('Frenzy · +10% ATK and DEF · ' + (unit.frenzyUntil - turn) + ' turns');
     if (rollUnlocked(unit)) effects.push('Rolling Stone · ready');
     if (unit.defending) effects.push('Defending (+30% DEF)');
@@ -1241,7 +1303,7 @@
     if (intro && dialogueStep >= currentDialogue().length) {
       intro = false;
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        loadSkillModels().then(runtime => runtime?.preload('stomp'));
+        loadModelFrames('painted-actions', paintedUrl);
       }
       status = 'Select an ally, then choose Move, Attack, or a skill.';
       render();
