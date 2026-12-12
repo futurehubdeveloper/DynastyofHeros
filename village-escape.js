@@ -254,6 +254,14 @@ function slipPose(unit) {
   return {img,h,facing,cue:{x:p.x+facing*(cueX-foot)*scale,y:p.y-h+cueY*scale}};
 }
 function drawUnit(u) {
+  if (u.hp <= 0 && !(visual?.kind==='strike' && visual.target===u && visual.t<.46)) {
+    const img=sprites.get(u.model), p=project(u.x,u.y);
+    if (!img?.naturalWidth) return;
+    const [sx,sy,sw,sh]=poseFrames[img.dataset.pose], h=unitHeight[u.model]*.83, w=h*sw/sh;
+    ctx.save();ctx.translate(p.x,p.y-w*.25);ctx.rotate(u.facing*Math.PI*.48);
+    ctx.drawImage(img,sx,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();
+    return;
+  }
   const {p,hit,rotation,lift}=pose(u), active=selected===u && !u.enemy;
   const color=u===battle.commander?'#ffce69':u.enemy?'#ee7666':active?'#a5f4ff':'#8ed7ef';
   let img=sprites.get(u.model+(hit?'-hit':''));
@@ -466,10 +474,17 @@ function drawStatus(unit,p,height) {
     }
   }
   if (unit.dazed) {
-    ctx.fillStyle='#ffdf64';ctx.font='bold 14px Georgia';ctx.textAlign='center';
-    for(let i=0;i<3;i++){
-      const angle=time*1.8+i*Math.PI*2/3;
-      ctx.fillText('✦',p.x+13*Math.cos(angle),p.y-height-4+4*Math.sin(angle));
+    const r=Math.max(3,height*.043);
+    for (const offset of [-.048,.055]) {
+      const x=p.x+unit.facing*height*(.10+offset), y=p.y-height*.78;
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#fff1c2';ctx.fill();
+      ctx.beginPath();
+      for(let i=0;i<=36;i++){
+        const angle=time*2+i*.28, radius=r*.92*i/36;
+        const px=x+radius*Math.cos(angle),py=y+radius*Math.sin(angle);
+        if(i) ctx.lineTo(px,py); else ctx.moveTo(px,py);
+      }
+      ctx.strokeStyle='#522956';ctx.lineWidth=1.2;ctx.stroke();
     }
   }
   ctx.restore();
@@ -639,7 +654,7 @@ function paint() {
       ring(at,8,3,'#fff1b9','transparent',2);
     }
   }
-  const visible=battle.units.filter(u=>gateScene ? u.enemy || (gateScene==='family' && u.hp>0) || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u) || (visual?.kind==='rush' && (visual.unit===u || visual.hits.some(hit=>hit.target===u))));
+  const visible=battle.units.filter(u=>u.hp<=0 || (gateScene ? u.enemy || (gateScene==='family' && u.hp>0) || gateScene==='defeat' : standing(u) || (visual?.kind==='move' && visual.unit===u) || (visual?.kind==='strike' && visual.target===u) || (visual?.kind==='rush' && (visual.unit===u || visual.hits.some(hit=>hit.target===u)))));
   const well = project(wellTile.x,wellTile.y);
   const drawWell = () => {
     if (!wellImage.naturalWidth) return;
@@ -648,7 +663,7 @@ function paint() {
     ctx.drawImage(wellImage,sx,sy,sw,sh,well.x-foot*scale,well.y-h,sw*scale,h);
   };
   let wellDrawn=false;
-  for(const u of visible.sort((a,b)=>actorPosition(a).y-actorPosition(b).y)) {
+  for(const u of visible.sort((a,b)=>actorPosition(a).y-actorPosition(b).y || Number(a.hp>0)-Number(b.hp>0))) {
     if(!wellDrawn && actorPosition(u).y>=well.y){drawWell();wellDrawn=true;}
     drawUnit(u);
   }
