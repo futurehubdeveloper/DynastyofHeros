@@ -243,3 +243,12 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .power-release-ring { position:absolute; width:.85em; height:1.9em; box-sizing:border-box; border:2px solid #fff9ce; border-radius:50%; box-shadow:0 0 5px 2px #ffb642,inset 0 0 4px #ffca68 }
 .power-release-ring.near-ring { width:.56em; height:1.25em }
 .power-release-ring.far-ring { left:1.3em }
+
+#chapter-intro{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:clamp(1.2rem,5vw,5rem);color:#fff3d4;background:linear-gradient(90deg,#21180fef,#281d16c9 39%,transparent 74%),url('assets/game/bear-revenge/mango-tree.webp') center/cover;overflow:auto}
+#chapter-intro[open]{display:flex;align-items:safe center}
+#chapter-intro article{width:min(38rem,48%);font:clamp(1rem,1.4vw,1.24rem)/1.45 Georgia,serif;text-shadow:0 1px 4px #281d19}
+#chapter-intro h2{font-size:clamp(2rem,3.8vw,3.8rem);line-height:1.06;margin:.3em 0}
+@media(max-width:700px) and (orientation:portrait){
+ #chapter-intro{padding-top:36vh;background:linear-gradient(to bottom,transparent 17%,#251c12f5 42%),url('assets/game/bear-revenge/mango-tree.webp') 75% top/auto 43vh no-repeat,#251c12}
+ #chapter-intro article{width:100%}
+}

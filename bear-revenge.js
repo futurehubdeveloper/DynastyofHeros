@@ -42,7 +42,9 @@
   const briefing = get('briefing');
   const talk = get('battle-talk');
   const conversations = {
-    opening: [['bro', 'Fatty, I found you!!!']],
+    opening: [['than','Brothers! Run! Run!'], ['htoo','Yeah, yeah!'], ['kyan','……'],
+      ['bro','Fatty! Don’t run!'], ['bro','Fatty, let me teach you how to be humble.'],
+      ['than','Mom…'], ['kyan','Haha, let’s fight!']],
     victory: [['than', 'Haha, let’s escape!']],
     defeat: [['bro', 'Fatty, you will pay for it now!'], ['than', 'Mama…']],
   };
@@ -68,6 +70,12 @@
       heading: [enemy ? -1 : 1, 0], dazeTurns: 0, moved: false, acted: false, defending: false };
   }
 
+  const chapter = get('chapter-intro');
+  // Formation at the ambush, also used when the opening is skipped.
+  const ambush = {kan:[8,3],kyan:[8,5],htoo:[7,3],nyo:[7,4],than:[9,4],pan:[7,5],
+    bro:[5,4],ms:[5,5],sambar0:[9,1],sambar1:[11,3],sambar2:[11,6],sambar3:[8,7]};
+  let chaseRun=0, chasing=false, bearsVisible=false, stagsVisible=false;
+
   function setup() {
     units = [
       makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'shoulderBreak', 'valor']),
@@ -91,7 +99,9 @@
     busy = animals = skillsOpen = false;
     inspecting = null;
     status = 'Brother Bear rises and points at Nga Than. “Fatty, I found you!!!” Nga Than recoils.';
-    openBriefing('mission');
+    chaseRun++; chasing=bearsVisible=stagsVisible=false;
+    status='';
+    chapter.showModal();
     render();
   }
 
@@ -978,7 +988,7 @@
       marker.style.cssText = 'position:absolute;width:80%;height:95%;object-fit:contain;left:10%;bottom:5%;pointer-events:none;transform:translateX(' + Math.min(index,3)*4 + 'px)';
       tile.append(marker);
     }
-    if (!unit) return;
+    if (!unit || (intro && unit.enemy && !(unit.id.startsWith('sambar') ? stagsVisible : bearsVisible))) return;
     const sprite = document.createElement('img');
     sprite.className = intro && unit.id === 'bro' ? 'unit-sprite challenge' : 'unit-sprite';
     let art = unit.id === 'kyan' ? 'kyan-reference-idle' : unit.art;
@@ -1053,7 +1063,7 @@
       heading.className = 'heading';
       heading.textContent = dx < 0 ? '←' : dx > 0 ? '→' : dy < 0 ? '↑' : '↓';
       tile.append(heading);
-    } else if (!unit.enemy && intro) {
+    } else if (!unit.enemy && intro && stagsVisible) {
       const reaction = document.createElement('span');
       reaction.className = 'reaction';
       reaction.textContent = unit.id === 'than' ? '😨' : '!';
@@ -1091,7 +1101,7 @@
 
   function renderDialogue() {
     const line = currentDialogue()[dialogueStep];
-    talk.hidden = briefing.open || !line;
+    talk.hidden = chapter.open || chasing || briefing.open || !line;
     if (talk.hidden) return;
     const [id, words] = line;
     const speaker = units.find(unit => unit.id === id);
@@ -1191,7 +1201,9 @@
     };
     message.textContent = endings[result] || (intro ? status : 'Round ' + turn + ' · ' + status);
     get('turn-label').textContent = 'Turn ' + turn + (animals ? ' · Animals' : ' · Family');
-    get('guide').disabled = get('restart').disabled = busy;
+    get('skip-chase').hidden = !intro || chapter.open;
+    get('guide').disabled = busy || intro;
+    get('restart').disabled = busy;
     renderDialogue();
     get('end-turn').hidden = intro || Boolean(result);
     get('end-turn').disabled = busy;
@@ -1276,6 +1288,81 @@
       tiles.push({ tile, x, y });
     }
   }
+  function beginBattle() {
+    chaseRun++;
+    if (chapter.open) chapter.close();
+    for (const unit of units) {
+      const [x,y]=ambush[unit.id];
+      Object.assign(unit,{x,y,heading:[unit.enemy && x>7 ? -1 : 1,0]});
+    }
+    intro=chasing=false;
+    dialogueStep=0;
+    status='Select an ally, then choose Move, Attack, or a skill.';
+    render();frameFighter(selected,true);
+    get('roster').firstElementChild.focus({preventScroll:true});
+  }
+
+  async function runBeat(next) {
+    if (chasing) return;
+    if (next>=conversations.opening.length) return beginBattle();
+    const token=chaseRun;
+    chasing=true;
+    dialogueStep=next;
+    if(next===3) bearsVisible=true;
+    if(next===4) stagsVisible=true;
+    render();
+    async function runAcross(u,toX,toY,entry=0) {
+      const sprite=spriteFor(u);
+      const [dx,dy]=offset(u,{x:toX,y:toY});
+      const start=entry*tileFor(u).clientWidth;
+      sprite.classList.toggle('mirrored',u.enemy && (dx-start)>0);
+      const frames=[{transform:translate(start,0)},{transform:translate(dx,dy)}];
+      const seconds=Math.max(1,Math.abs(toX-u.x-entry),Math.abs(toY-u.y));
+      const duration=seconds*210;
+      if(u.enemy){
+        const gait=u.id.startsWith('sambar')?[0,1]:[0,1,2,3];
+        await paintedMotion(u,Array.from({length:seconds*4+1},(_,i)=>gait[i%gait.length]),frames,duration);
+      } else {
+        const clip=u.id==='kyan'?kyanRigWalk:['nyo','htoo'].includes(u.id)?u.id+'-full-walk':u.id+'-walk';
+        await playModelFrames(u,clip,frames,duration);
+      }
+      if(token===chaseRun) Object.assign(u,{x:toX,y:toY});
+    }
+    const moves=[];
+    if(next===1 || next===2 || next===4) {
+      for(const u of active(false)){
+        const [x,y]=ambush[u.id];
+        moves.push(runAcross(u,x-(next===1?4:next===2?2:0),y));
+      }
+    }
+    if(next===3 || next===4){
+      for(const u of units.filter(u=>u.id==='bro'||u.id==='ms')){
+        const [x,y]=ambush[u.id];
+        moves.push(runAcross(u,next===3?2:x,y,next===3?-2:0));
+      }
+    }
+    if(next===4){
+      for(const u of units.filter(u=>u.id.startsWith('sambar'))){
+        const [x,y]=ambush[u.id];moves.push(runAcross(u,x,y));
+      }
+    }
+    await Promise.all(moves);
+    if(token!==chaseRun)return;
+    chasing=false;render();get('talk-next').focus({preventScroll:true});
+  }
+  get('chapter-continue').addEventListener('click',()=>{
+    chapter.close();
+    for (const u of units) {
+      const [x,y]=ambush[u.id];
+      u.x=u.enemy?(u.id.startsWith('sambar')?Math.min(17,x+3):0):x-6;
+      u.y=y;
+      u.heading=[u.id.startsWith('sambar')?-1:1,0];
+    }
+    runBeat(0);
+  });
+  chapter.addEventListener('cancel',e=>{e.preventDefault();beginBattle()});
+  get('chapter-skip').addEventListener('click',beginBattle);
+  get('skip-chase').addEventListener('click',beginBattle);
   get('start').addEventListener('click', () => {
     briefing.close();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -1299,18 +1386,8 @@
     event.preventDefault();
   });
   get('talk-next').addEventListener('click', () => {
+    if(intro) return runBeat(dialogueStep+1);
     dialogueStep++;
-    if (intro && dialogueStep >= currentDialogue().length) {
-      intro = false;
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        loadModelFrames('painted-actions', paintedUrl);
-      }
-      status = 'Select an ally, then choose Move, Attack, or a skill.';
-      render();
-      frameFighter(selected, true);
-      get('roster').firstElementChild.focus({ preventScroll: true });
-      return;
-    }
     render();
     if (talk.hidden) get('restart').focus({ preventScroll: true });
   });

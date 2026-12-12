@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Revenge of Brother Bear | Dynasty of Heroes</title>
   <link rel="stylesheet" href="tactics-hud.css?v=shared-menu">
-  <link rel="stylesheet" href="bear-revenge.css?v=open-field-map">
+  <link rel="stylesheet" href="bear-revenge.css?v=mango-chase">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
   <script defer src="village-battle.js?v=support-cooldowns"></script>
-  <script defer src="bear-revenge.js?v=painted-party"></script>
+  <script defer src="bear-revenge.js?v=mango-chase"></script>
   <script defer src="bear-camera.js?v=follow"></script>
 </head>
 <body>
   <main>
     <header class="battle-header">
       <div><a href="game.html">← Back to Game page</a><h1>The Revenge of Brother Bear</h1></div>
-      <div class="battle-tools"><span id="turn-label"></span><button id="guide" type="button">Field guide</button><button id="restart" type="button">Restart</button></div>
+      <div class="battle-tools"><span id="turn-label"></span><button id="skip-chase" hidden>Skip story</button><button id="guide" type="button">Field guide</button><button id="restart" type="button">Restart</button></div>
     </header>
     <div class="battle-layout">
       <div class="battle-map">
@@ -48,6 +48,15 @@
       <button id="end-turn" type="button" hidden>End turn</button>
     </aside></div>
     <p id="battle-status" role="status"></p>
+    <dialog id="chapter-intro" aria-labelledby="chapter-name">
+      <article><h2 id="chapter-name">The Revenge of Brother Bear</h2>
+      <p>The four brothers grew up training together. As they got older, the village elders began sending them out on scouting duty.</p>
+      <p>On one patrol, they came upon a lone bear by a stream. Nga Than’s pasoe slipped. The bear gave chase, and by the time he looked back, there were two bears behind him.</p>
+      <p>The brothers lost their way, and Nga Than hurt his leg. In a nearby village, a healer and his daughter, Mae Pan, tended to him. An unfamiliar boy watched quietly from a distance.</p>
+      <p>Later, as they followed the stream away from the village, Nga Than spotted two bears sharing mangoes in the shade. He tried to tiptoe past.</p>
+      <p><strong>Brother Bear looked up.</strong></p>
+      <button id="chapter-continue" autofocus>Continue</button> <button id="chapter-skip">Skip to battle</button>
+      </article></dialog>
     <dialog id="briefing" aria-labelledby="briefing-title">
       <h2 id="briefing-title">The Revenge of Brother Bear</h2>
       <p>Brother Bear has found Nga Than again. With Ms Bear and four sambars behind him, he blocks the brothers and Mae Pan in a forest clearing.</p>
