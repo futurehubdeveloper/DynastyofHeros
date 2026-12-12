@@ -1,11 +1,11 @@
 (() => {
   const width = 18;
   const height = 10;
-  const trees = new Set(['0,0', '1,0', '4,0', '4,1', '7,1', '9,0', '16,0', '17,0']);
-  const rocks = new Set(['4,8', '14,8']);
+  const trees = new Set(['0,0', '1,0', '7,0', '14,0', '16,0', '17,0', '17,1']);
+  const rocks = new Set(['15,3']);
   const stream = new Set(Array.from({ length: width }, (_, x) => squareKey(x, height - 1)));
-  const banks = new Set([0, 1, 5, 6, 8, 9, 17].map(x => squareKey(x, height - 2)));
-  const puddles = new Set(['2,8', '5,6', '10,7', '16,8', '7,3', '10,4', '8,6']);
+  const banks = new Set(['4,8', '5,8', '13,8']);
+  const puddles = new Set(['9,2', '6,4', '6,5', '12,5', '9,6']);
   const blocked = new Set([...trees, ...rocks, ...stream, ...banks]);
   const support = {
     valor: { name: 'Valor', duration: valorDuration, cooldown: valorCooldown, manaRate: .15, bonus: 'Team ATK and DEF +10%' },
