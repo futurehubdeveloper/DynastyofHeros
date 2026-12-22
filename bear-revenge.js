@@ -103,6 +103,10 @@
     status='';
     chapter.showModal();
     render();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
+      loadModelFrames('painted-actions', paintedUrl);
+    }
   }
 
   const at = (x, y) => units.find(unit => standing(unit) && unit.x === x && unit.y === y);
@@ -365,9 +369,18 @@
     than: { heavyChop:'than-chop', hurricaneChop:'than-full-hurricane', shoulderBreak:'than-bump' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-full-walk': 6,
-    'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
+    [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13,
+    'htoo-full-walk': 6, 'nyo-full-walk': 6, 'kan-full-walk': 13,
+    'than-full-walk': 13, 'than-startled-walk': 13, 'pan-full-walk': 13,
   };
+  function heroWalkClip(unit, dx) {
+    if (unit.id === 'kyan') {
+      if (!dx) return kyanRigDepth;
+      return !intro && dx * unit.enemyFacing < 0 ? kyanRigBackstep : kyanRigWalk;
+    }
+    if (intro && unit.id === 'than') return 'than-startled-walk';
+    return unit.id + '-full-walk';
+  }
   const modelFrameLoads = new Map();
   function modelFrameUrl(clip) {
     return 'assets/game/bear-revenge/model-' + clip + '.webp';
@@ -389,17 +402,22 @@
     if (!count || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     const url = modelFrameUrl(clip);
     const tile = tileFor(unit);
+    if (!await loadModelFrames(clip, url) || !sprite.isConnected) return false;
+    // Move in board coordinates. Mirroring the moving element also reverses
+    // translateX, so only the artwork inside this carrier may be flipped.
+    const carrier = document.createElement('span');
+    carrier.className = 'motion-carrier';
+    carrier.style.inset = '0';
+    carrier.setAttribute('aria-hidden', 'true');
     const actor = document.createElement('span');
-    actor.setAttribute('aria-hidden', 'true');
     actor.className = 'unit-sprite';
-    actor.style.cssText = 'height:216%;width:auto;aspect-ratio:1;left:50%;bottom:-12%;translate:-50% 0;';
-    const flipModel = (unit.id === 'bro') !== sprite.classList.contains('mirrored');
-    actor.style.scale = flipModel ? '-1 1' : '1 1';
-    if (unit.id !== 'bro') {
-      actor.style.height = '175%';
-      actor.style.bottom = '2%';
-    }
-    if (clip.startsWith('nyo-full-')) {
+    actor.style.cssText = kyanRigLayout;
+    actor.classList.toggle('mirrored', sprite.classList.contains('mirrored'));
+    if (walkFrames && ['kan', 'than', 'pan'].includes(unit.id)) {
+      // The original 230px costumes sit at the bottom of each 256px frame.
+      actor.style.height = (165 * 256 / 230) + '%';
+      actor.style.bottom = '7%';
+    } else if (clip.startsWith('nyo-full-')) {
       actor.style.height = '231%';
       actor.style.aspectRatio = '320 / 260';
       actor.style.bottom = '7%';
@@ -407,35 +425,26 @@
       actor.style.height = '199%';
       actor.style.aspectRatio = '320 / 224';
       actor.style.bottom = '7%';
-    } else if (clip.startsWith('kyan-rig-')) {
-      actor.style.cssText = kyanRigLayout;
-      if (clip.startsWith('kyan-rig-full-')) {
-        actor.style.height = '218.75%';
-        actor.style.aspectRatio = '384 / 240';
-      }
-      actor.style.scale = flipModel ? '-1 1' : '1 1';
-    } else if (walkFrames && clip !== 'kan-walk') {
-      actor.style.bottom = unit.id === 'bro' ? '-5%' : '-3%';
+    } else if (clip.startsWith('kyan-rig-full-')) {
+      actor.style.height = '218.75%';
+      actor.style.aspectRatio = '384 / 240';
     }
-    const layer = tile.style.zIndex;
-    tile.style.zIndex = '18';
-    tile.append(actor);
+    carrier.append(actor);
+    tile.append(carrier);
     const frames = Array.from({length:count}, (_, i) => {
       const position = i / (count - 1);
       return { backgroundPositionX: position * 100 + '%', offset: position, easing:'steps(1,end)' };
     });
     try {
-      if (!await loadModelFrames(clip, url)) return false;
       sprite.style.visibility = 'hidden';
       actor.style.background = 'no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '")';
       await Promise.all([
         actor.animate(frames, {duration, easing:'linear'}).finished,
-        animate(actor, movement, duration),
+        carrier.animate(movement, {duration, easing:walkFrames ? 'linear' : 'ease-in-out'}).finished,
       ]);
     } finally {
-      actor.remove();
+      carrier.remove();
       sprite.style.visibility = '';
-      tile.style.zIndex = layer;
     }
     return true;
   }
@@ -447,20 +456,21 @@
     if (!sprite || !sprite.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     if (!await loadModelFrames('painted-actions', paintedUrl)) return false;
     await sprite.decode().catch(() => {});
+    if (!sprite.isConnected) return false;
     const tile = tileFor(unit);
     const row = paintedRows[unit.id];
     const visibleHeight = Math.min(sprite.clientHeight, sprite.clientWidth * sprite.naturalHeight / sprite.naturalWidth) || tile.clientHeight;
     const referenceHeight = row === 0 ? 180 : row === 1 ? 152 : row === 6 ? 176 : 169;
     const height = visibleHeight * 192 / referenceHeight;
     const carrier = document.createElement('span');
-    carrier.style.cssText = 'position:absolute;pointer-events:none;left:50%;translate:-50% 0;bottom:7%;height:' + height + 'px;width:' + height*256/192 + 'px';
+    carrier.className = 'motion-carrier';
+    carrier.setAttribute('aria-hidden', 'true');
+    carrier.style.cssText = 'left:50%;translate:-50% 0;bottom:7%;height:' + height + 'px;width:' + height*256/192 + 'px';
     const art = document.createElement('span');
     art.style.cssText = 'display:block;width:100%;height:100%;background:no-repeat url("' + paintedUrl + '") 0% 0% / 800% 700%';
     art.style.backgroundPositionY = row/6*100 + '%';
     art.style.scale = sprite.classList.contains('mirrored') ? '-1 1' : '1 1';
     carrier.append(art);
-    const layer = tile.style.zIndex;
-    tile.style.zIndex = '18';
     tile.append(carrier);
     sprite.style.visibility = 'hidden';
     try {
@@ -472,7 +482,8 @@
       ],duration));
       await Promise.all(motions);
     } finally {
-      carrier.remove();sprite.style.visibility='';tile.style.zIndex=layer;
+      carrier.remove();
+      sprite.style.visibility = '';
     }
     return true;
   }
@@ -739,21 +750,16 @@
       const sprite = spriteFor(unit);
       if (sprite && (isKyan || ['htoo','nyo'].includes(unit.id))) sprite.classList.toggle('mirrored', unit.enemyFacing < 0);
       else if (sprite && x) sprite.classList.toggle('mirrored', unit.enemy ? x > 0 : x < 0);
-      const travel = [
-        {transform:'none'}, {transform:translate(x / 2, y / 2 - (rush ? 3 : 7)) + ' rotate(-3deg)'},
-        {transform:translate(x, y)},
-      ];
-      const columnStep = step.x - unit.x;
-      const backstep = isKyan && columnStep * unit.enemyFacing < 0;
-      const kyanClip = columnStep === 0 ? kyanRigDepth : backstep ? kyanRigBackstep : kyanRigWalk;
-      const walkClip = ['htoo','nyo'].includes(unit.id) ? unit.id + '-full-walk' : isKyan ? kyanClip : unit.id + '-walk';
+      const walkClip = !unit.enemy && heroWalkClip(unit, step.x - unit.x);
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const animal = unit.enemy && unit.id in paintedRows;
       const gait = rush ? (unit.id==='bro' ? [6,6] : [2,3]) : unit.id.startsWith('sambar') ? [0,1,0] : [0,1,2,3,0];
       const played = animal ? await paintedMotion(unit,gait,walk,rush ? 195 : 510) :
-        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420);
+        await playModelFrames(unit, walkClip, walk, walkClip === kyanRigBackstep ? 510 : 420);
       if (!played) {
-        await animate(sprite, travel, rush ? 105 : 175);
+        // Margins are outside the sprite's local transform, even on a failed load.
+        await animate(sprite, [{marginLeft:'0px',marginBottom:'0px'},
+          {marginLeft:x+'px',marginBottom:-y+'px'}], rush ? 105 : 175);
       }
       Object.assign(unit, step);
       render();
@@ -1001,7 +1007,10 @@
     if (unit.defending && !escaping && unit !== fallen && (!unit.enemy || animalGuard.has(unit.id))) {
       art = unit.id === 'bro' ? 'bro-bear-grin' : unit.id === 'kyan' ? 'kyan-approved-def' : unit.art + '-defend';
       if (unit.id === 'ms') art='ms-paw-guard';
-      if (unit.id === 'pan') art='pan-pouch-guard';
+      if (unit.id === 'pan') {
+        art = 'pan-pouch-guard';
+        sprite.classList.add('pouch-guard');
+      }
       sprite.classList.add('guarding');
     }
     if (unit.id === 'kyan') sprite.style.cssText = kyanRigLayout;
@@ -1010,7 +1019,7 @@
     sprite.draggable = false;
     tile.classList.add('occupied');
     const [dx, dy] = unit.heading;
-    const mirrored = ['htoo','kyan','nyo'].includes(unit.id) ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
+    const mirrored = !intro && ['htoo','kyan','nyo'].includes(unit.id) ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
       dx && (unit.enemy ? dx > 0 : dx < 0);
     if (escaping || mirrored) sprite.classList.add('mirrored');
     tile.append(sprite);
@@ -1063,7 +1072,7 @@
       heading.className = 'heading';
       heading.textContent = dx < 0 ? '←' : dx > 0 ? '→' : dy < 0 ? '↑' : '↓';
       tile.append(heading);
-    } else if (!unit.enemy && intro && stagsVisible) {
+    } else if (!unit.enemy && intro && stagsVisible && !chasing) {
       const reaction = document.createElement('span');
       reaction.className = 'reaction';
       reaction.textContent = unit.id === 'than' ? '😨' : '!';
@@ -1327,10 +1336,14 @@
         const gait=u.id.startsWith('sambar')?[0,1]:[0,1,2,3];
         await paintedMotion(u,Array.from({length:seconds*4+1},(_,i)=>gait[i%gait.length]),frames,duration);
       } else {
-        const clip=u.id==='kyan'?kyanRigWalk:['nyo','htoo'].includes(u.id)?u.id+'-full-walk':u.id+'-walk';
-        await playModelFrames(u,clip,frames,duration);
+        await playModelFrames(u,heroWalkClip(u,toX-u.x),frames,duration);
       }
-      if(token===chaseRun) Object.assign(u,{x:toX,y:toY});
+      if(token===chaseRun) {
+        // Hold the landing until the other runners finish this beat.
+        sprite.style.marginLeft = dx + 'px';
+        sprite.style.marginBottom = -dy + 'px';
+        Object.assign(u,{x:toX,y:toY});
+      }
     }
     const moves=[];
     if(next===1 || next===2 || next===4) {
@@ -1370,7 +1383,6 @@
   get('start').addEventListener('click', () => {
     briefing.close();
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for (const clip of Object.keys(walkFrameCounts)) loadModelFrames(clip);
       for (const clip of [kyanCheerClip, kyanChopClip, kyanPokeClip]) loadModelFrames(clip);
     }
     renderDialogue();

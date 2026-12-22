@@ -45,6 +45,8 @@ nav, #actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block: .65re
 #battlefield.is-cinematic meter,
 #battlefield.is-cinematic .heading { visibility: hidden; }
 .tile.occupied { z-index: var(--unit-layer); }
+.tile.occupied:has(> .motion-carrier) { z-index: 18; }
+.motion-carrier { position: absolute; pointer-events: none; }
 .unit-sprite {
   position: absolute;
   bottom: 7%;
@@ -213,7 +215,7 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .effect-thrust { rotate:-15deg; --effect-color:#caf4ff; height:10%; }
 .skill-daze { position:absolute; bottom:104%; left:48%; color:#fff094; text-shadow:0 1px 6px #3f310f; pointer-events:none; z-index:5; }
 
-.unit-sprite.guarding { height:145%; }
+.unit-sprite.guarding:not(.pouch-guard) { height:145%; }
 
 .boss .unit-sprite.guarding { height:175%; }
 
