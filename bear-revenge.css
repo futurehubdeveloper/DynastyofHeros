@@ -262,3 +262,24 @@ body { background:radial-gradient(ellipse at 30% 0,#32271f,#171416 75%); color:v
 .aside-portrait {width:clamp(4rem,9vw,7rem);aspect-ratio:1;overflow:hidden}
 .aside-portrait img {display:block;width:125%;max-width:none;transform:scaleX(-1);transform-origin:center}
 @media(prefers-reduced-motion:no-preference){.aside-portrait{animation:nyo-peek .45s ease-out both}@keyframes nyo-peek{from{transform:translateY(100%) rotate(8deg)}to{transform:none}}}
+
+.slip-speech {
+  position:absolute; z-index:3; width:max-content; max-width:95%; pointer-events:none;
+  border:1px solid #946b35; border-radius:9px; padding:.2em .65em;
+  background:#fff0c9; color:#402b1a; box-shadow:0 2px 3px #2b1a1780;
+  font:700 clamp(13px,1.35vw,21px)/1.5 Georgia,"Myanmar Text","Noto Sans Myanmar",serif;
+}
+.slip-speech::after {
+  content:""; position:absolute; left:var(--tail); bottom:-5px; width:7px; height:7px;
+  background:#fff0c9; border:solid #946b35; border-width:0 1px 1px 0; transform:rotate(45deg);
+}
+#battlefield .slip-speech { z-index: 100; }
+#battlefield .slip-reaction { color:#fff0b6; text-shadow:0 1px 3px #41251d; top:-70%; }
+@media (prefers-reduced-motion:no-preference) {
+  #battlefield .fallen .unit-sprite { animation: puddle-slip 1450ms ease-out both; }
+  #battlefield:has(.fallen) .occupied:not(.fallen) .unit-sprite { animation: startled-hop 400ms ease-out; }
+}
+@keyframes puddle-slip { 0%,100% {rotate:0deg} 15% {rotate:16deg} 32%,76% {rotate:-44deg; translate:0 12%} }
+@keyframes startled-hop { 45% {translate:0 -12%} }
+
+.unit-sprite.knocked-down { rotate: -52deg; height: 120%; }

@@ -67,7 +67,8 @@
         const brave = this.buffs.brave > turn ? 1.5 : 1;
         return Math.round(defense * this.frenzyMultiplier * valor * brave * (this.defending ? 1.3 : 1));
       },
-      heading: [enemy ? -1 : 1, 0], dazeTurns: 0, moved: false, acted: false, defending: false };
+      get dazed() { return this.slipped || this.dazeTurns>0; },
+      heading: [enemy ? -1 : 1, 0], slipped:false, dazeTurns: 0, moved: false, acted: false, defending: false };
   }
 
   const chapter = get('chapter-intro');
@@ -76,7 +77,9 @@
     bro:[5,4],ms:[5,5],sambar0:[9,1],sambar1:[11,3],sambar2:[11,6],sambar3:[8,7]};
   let chaseRun=0, chasing=false, bearsVisible=false, stagsVisible=false;
 
+  let supplies;
   function setup() {
+    supplies = new VillageBattle();
     units = [
       makeUnit('kan', 'Nga Kan', 12, 'Epic', 2, 2, 'mg-kan', ['chop', 'shoulderBreak', 'valor']),
       makeUnit('kyan', 'Nga Kyan', 9, 'Epic', 2, 4, 'mg-kyan', ['chop', 'poke', 'brave']),
@@ -355,18 +358,18 @@
     slap: 12, rush: 8, impact: 10, stomp: 12,
     'kan-full-chop': 8, 'kan-full-shoulder': 5, 'kan-full-valor': 7, 'htoo-full-stab': 8, 'htoo-full-shot': 6, 'htoo-full-stance': 4, 'htoo-full-evade': 4,
     'nyo-full-shot': 4, 'nyo-full-charge': 7, 'nyo-full-release': 4, 'nyo-full-rain': 4,
-    'than-full-hurricane': 5, 'than-chop': 12, 'than-bump': 12, 'pan-pray': 14, 'pan-patch': 14,
+    'than-full-hurricane': 5,
   };
   const heroStrikeClips = {
     kan: { attack:'kan-full-chop', chop:'kan-full-chop', shoulderBreak:'kan-full-shoulder' },
     kyan: { attack:kyanPokeClip, chop:kyanChopClip, poke:kyanPokeClip },
     htoo: { stab:'htoo-full-stab', multiShots:'htoo-full-shot' },
     nyo: { attack:'nyo-full-shot', power:'nyo-full-charge', rapidShot:'nyo-full-shot' },
-    than: { heavyChop:'than-chop', hurricaneChop:'than-full-hurricane', shoulderBreak:'than-bump' },
+    than: { hurricaneChop:'than-full-hurricane' },
   };
   const walkFrameCounts = {
-    'kan-walk': 10, [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-full-walk': 6,
-    'than-walk': 11, 'pan-walk': 11, 'bro-walk': 11,
+    [kyanRigWalk]: 13, [kyanRigBackstep]: 13, [kyanRigDepth]: 13, 'htoo-full-walk': 6, 'nyo-full-walk': 6,
+
   };
   const modelFrameLoads = new Map();
   function modelFrameUrl(clip) {
@@ -382,8 +385,54 @@
     return modelFrameLoads.get(clip);
   }
 
+  // Use the same inked artwork at rest, during the chase and on the board.
+  const cutouts = {kan: ['mg-kan', .79], than: ['nga-than', .81], pan: ['mae-pan', .90]};
+  async function illustratedWalk(unit, travel, duration) {
+    const sprite = spriteFor(unit);
+    if (!sprite || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const [art, seam] = cutouts[unit.id];
+    const source = new Image();
+    source.src = 'assets/game/bear-revenge/' + art + '.webp';
+    try { await source.decode(); } catch { return false; }
+    const tile = tileFor(unit), layer = tile.style.zIndex;
+    const actor = document.createElement('span');
+    actor.className = 'unit-sprite';
+    actor.setAttribute('aria-hidden','true');
+    actor.style.scale = sprite.classList.contains('mirrored') ? '-1 1' : '1 1';
+    const body = document.createElement('span');
+    const h = Math.min(sprite.clientHeight, sprite.clientWidth*source.naturalHeight/source.naturalWidth);
+    body.style.cssText = 'position:absolute;bottom:0;left:50%;translate:-50% 0;height:'+h+'px;width:'+h*source.naturalWidth/source.naturalHeight+'px';
+    actor.append(body);
+    const cycles = Math.max(1,Math.round(duration/350));
+    const opts = {duration:duration/cycles,iterations:cycles,easing:'linear'};
+    const joint = seam*100;
+    for(const side of [-1,1,0]) {
+      const part = source.cloneNode();
+      part.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;';
+      part.style.clipPath = side ? 'inset('+(joint-1)+'% '+(side<0?50:0)+'% 0 '+(side>0?50:0)+'%)' : 'inset(0 0 '+(100-joint)+'% 0)';
+      body.append(part);
+      if (!side) continue;
+      part.style.transformOrigin = (side<0?27:73)+'% '+joint+'%';
+      const stride = unit.id==='pan'?24:32;
+      part.animate(Array.from({length:13},(_,i)=>{
+        const phase = i*Math.PI/6;
+        const lift = Math.max(0,side*Math.sin(phase));
+        return {transform:'translateY('+(-4*lift)+'%) rotate('+(side*stride*(1-Math.cos(phase))/2+'deg)')};
+      }),opts);
+    }
+    body.animate([{transform:'none'},{transform:'translateY(-3%) rotate(2deg)'},{transform:'none'},
+      {transform:'translateY(-3%) rotate(-2deg)'},{transform:'none'}],opts);
+    tile.style.zIndex='18';
+    tile.append(actor);
+    sprite.style.visibility='hidden';
+    try { await actor.animate(travel,{duration,easing:'linear'}).finished; }
+    finally { actor.remove(); sprite.style.visibility=''; tile.style.zIndex=layer; }
+    return true;
+  }
+
   async function playModelFrames(unit, clip, movement, duration) {
     const sprite = spriteFor(unit);
+    if (unit.id in cutouts && clip === unit.id+'-walk') return illustratedWalk(unit,movement,duration);
     const walkFrames = walkFrameCounts[clip];
     const count = walkFrames || modelFrameCounts[clip];
     if (!count || !sprite?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
@@ -414,7 +463,7 @@
         actor.style.aspectRatio = '384 / 240';
       }
       actor.style.scale = flipModel ? '-1 1' : '1 1';
-    } else if (walkFrames && clip !== 'kan-walk') {
+    } else if (walkFrames) {
       actor.style.bottom = unit.id === 'bro' ? '-5%' : '-3%';
     }
     const layer = tile.style.zIndex;
@@ -429,7 +478,7 @@
       sprite.style.visibility = 'hidden';
       actor.style.background = 'no-repeat 0% 0% / ' + count * 100 + '% 100% url("' + url + '")';
       await Promise.all([
-        actor.animate(frames, {duration, easing:'linear'}).finished,
+        actor.animate(frames, {duration:duration/(walkFrames ? Math.max(1,Math.round(duration/420)):1),iterations:walkFrames ? Math.max(1,Math.round(duration/420)):1, easing:'linear'}).finished,
         animate(actor, movement, duration),
       ]);
     } finally {
@@ -482,7 +531,7 @@
     const name = key === 'attack' ? null : cue(unit, 'skill-caption', skills[key].name);
     if (['kan','kyan','htoo','nyo'].includes(unit.id) && name) name.classList.add('above-kyan');
     const spin = key === 'hurricaneChop';
-    if (spin) {
+    if (unit.id==='than') {
       name?.classList.add('above-kyan');
       const body = spriteFor(unit);
       body.src = 'assets/game/bear-revenge/than-two-hand-hold.webp';
@@ -512,10 +561,10 @@
     else if (row >= 2 && row <= 5) poses = [2,2,3,3,0];
     else if (unit.id === 'pan') poses = key === 'splash' ? [5,5,6,6] : [0,0,1,1,0];
     const paintedTravel = unit.id === 'pan' && key === 'splash' ? [{transform:'none'},{transform:'none'}] : bearMotion;
-    const played = (poses && await paintedMotion(unit,poses,paintedTravel,stomp ? 920 : 490,stomp && damage !== null ? target : null)) ||
+    const played = (poses && await paintedMotion(unit,poses,paintedTravel,stomp ? 920 : unit.enemy ? 470 : 650,stomp && damage !== null ? target : null)) ||
       (heroClip && await playModelFrames(unit, heroClip,
         ranged || spin ? [{transform:'none'}, {transform:'none'}] : bearMotion,
-        spin ? 360 : key === 'stab' ? 670 : charged ? 820 : key === 'rapidShot' ? 240 : ['kan','kyan'].includes(unit.id) ? (key === 'chop' ? 780 : 520) : 390));
+        spin ? 360 : key === 'stab' ? 670 : charged ? 820 : key === 'rapidShot' ? 240 : ranged ? 390 : 650));
     if (!played && stomp) {
       const tile = tileFor(unit);
       const height = Math.max(55, tile.getBoundingClientRect().height);
@@ -537,7 +586,7 @@
       {filter:charged ? 'brightness(1.65) drop-shadow(0 0 7px #ffc367)' : '', transform:translate(-sign * 6, heavy ? -13 : -5) + ' rotate(' + (-sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.36},
       {transform:translate(x * reach, y * reach) + ' rotate(' + (sign * (thrust ? 0 : heavy ? 22 : 9)) + 'deg)', offset:.73},
       {transform:'none'},
-    ], charged ? 580 : heavy ? 350 : thrust ? 165 : 240);
+    ], charged ? 580 : unit.enemy ? 470 : 650);
     if (key === 'splash') {
       const drop=cue(unit,'medicine-drop','');
       drop.style.cssText='position:absolute;left:55%;bottom:85%;width:12px;height:8px;border-radius:60%;background:#8fe1ee;box-shadow:4px 2px 0 #d4f5ef';
@@ -694,11 +743,13 @@
       effects.push(target.name + ' is dazed for one turn.');
     }
     if (standing(target) && key === 'shoulderBreak') {
+      target.knockedDown = true;
       target.dazeTurns = Math.max(target.dazeTurns, 2);
       const x = target.x + dx;
       const y = target.y + dy;
       const blocker = at(x, y);
       if (blocker && blocker.enemy === target.enemy) {
+        blocker.knockedDown = true;
         blocker.dazeTurns = Math.max(blocker.dazeTurns, 2);
         effects.push('Both enemies are dazed for two turns.');
       } else if (clearTile(x, y)) {
@@ -729,11 +780,41 @@
     tileFor(point).dispatchEvent(new CustomEvent('fighter-camera', {bubbles:true, detail:{start}}));
   }
 
+  const slipLines={en:'Oh no, I slipped!', my:'ဟဲ့ ဟဲ့၊ ချော်ပြီ!'};
+  async function playSlip(unit) {
+    fallen = unit;
+    status = unit.name + ' slipped and can act again next turn.';
+    render();
+    const bubble = document.createElement('div');
+    bubble.className = 'slip-speech';
+    bubble.setAttribute('role','status');
+    bubble.lang = /^(my|mm)$/.test(new URLSearchParams(location.search).get('lang')) ? 'my' : 'en';
+    bubble.textContent = slipLines[bubble.lang];
+    field.append(bubble);
+    const x = (unit.x + .5) * field.clientWidth / width;
+    const view = field.parentElement;
+    const start = Math.max(0,view.scrollLeft);
+    const left = Math.max(start+3, Math.min(start+view.clientWidth-bubble.offsetWidth-3, x-bubble.offsetWidth/2));
+    bubble.style.left = left + 'px';
+    bubble.style.top = Math.max(view.scrollTop+3,(unit.y - .85)*field.clientHeight/height - bubble.offsetHeight) + 'px';
+    bubble.style.setProperty('--tail',Math.max(6,Math.min(bubble.offsetWidth-12,x-left-4))+'px');
+    await new Promise(resolve => setTimeout(resolve,1450));
+    bubble.remove();
+    if (fallen === unit) {
+      fallen = null;
+      render();
+    }
+  }
+
   async function move(unit, route, rush = false) {
     unit.moved = true;
     const isKyan = unit.id === 'kyan';
     if (isKyan || ['htoo','nyo'].includes(unit.id)) unit.enemyFacing = kyanFacingEnemy(unit);
-    for (const step of route.path) {
+    const slipAt = route.path.findIndex((step,i) => (!rush || i===route.path.length-1) &&
+      puddles.has(squareKey(step.x,step.y)) && Math.random()<.10);
+    const path = slipAt<0 ? route.path : route.path.slice(0,slipAt+1);
+    const stepMs = (rush ? 250 : Math.min(650,(path.length+1)*125))/path.length;
+    for (const step of path) {
       frameFighter(step);
       const [x, y] = offset(unit, step);
       const sprite = spriteFor(unit);
@@ -750,18 +831,16 @@
       const walk = [{transform:'none'}, {transform:translate(x, y)}];
       const animal = unit.enemy && unit.id in paintedRows;
       const gait = rush ? (unit.id==='bro' ? [6,6] : [2,3]) : unit.id.startsWith('sambar') ? [0,1,0] : [0,1,2,3,0];
-      const played = animal ? await paintedMotion(unit,gait,walk,rush ? 195 : 510) :
-        Boolean(walkFrameCounts[walkClip]) && await playModelFrames(unit, walkClip, walk, rush ? 195 : backstep ? 510 : 420);
+      const played = animal ? await paintedMotion(unit,gait,walk,stepMs) :
+        await playModelFrames(unit, walkClip, walk, stepMs);
       if (!played) {
-        await animate(sprite, travel, rush ? 105 : 175);
+        await animate(sprite, travel, stepMs);
       }
       Object.assign(unit, step);
       render();
-      if (puddles.has(squareKey(unit.x, unit.y)) && Math.random() < 0.10) {
-        unit.acted = true;
-        unit.dazeTurns = 1;
-        fallen = unit;
-        render();
+      if (slipAt>=0 && step===path[slipAt]) {
+        endTurnOnSlip(unit);
+        await playSlip(unit);
         return unit.name + ' slips in a puddle and loses the rest of this turn.';
       }
     }
@@ -794,7 +873,7 @@
     }
     if (unit && !unit.enemy) return select(unit);
     const hit = skills[action] && canAttack(selected, unit, action);
-    const route = action === 'move' && !selected.moved && !selected.dazeTurns && steps(selected, 3).get(squareKey(x, y));
+    const route = action === 'move' && !selected.moved && !selected.dazeTurns && steps(selected, moveRange(selected)).get(squareKey(x, y));
     if (!hit && !route) {
       if (unit?.enemy) {
         inspecting = unit;
@@ -922,7 +1001,7 @@
     fallen = null;
     const notes = [];
     for (const ally of active(false)) {
-      ally.dazeTurns = Math.max(0, ally.dazeTurns - 1);
+      finishStatusTurn(ally);
     }
     for (const enemy of active(true)) {
       if (result) break;
@@ -931,20 +1010,34 @@
         render();
       }
       if (enemy.dazeTurns) {
-        enemy.dazeTurns--;
+        await animate(spriteFor(enemy),[{transform:'none'},{transform:'rotate(-9deg)'},{transform:'rotate(9deg)'},{transform:'none'}],500);
+        finishStatusTurn(enemy);
         notes.push(enemy.name + ' loses its turn to daze.');
         continue;
       }
       enemy.acted = false;
       const allies = active(false);
       let attack = await animalAttack(enemy, allies);
+      if (!attack && enemy.id==='bro' && supplies.potions) {
+        const ally = active(true).filter(u=>u.hp<u.maxHp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
+        if (ally) {
+          const amount=Math.min(100,ally.maxHp-ally.hp);
+          ally.hp+=amount;
+          supplies.potions--;
+          enemy.acted=true;
+          render();
+          await healingCues([{ally,amount}]);
+          attack=enemy.name+' uses a potion. '+ally.name+' recovers '+amount+' HP.';
+        }
+      }
       if (!attack) {
         const nearest = tile => allies.reduce((best, ally) => Math.min(best, distance(tile, ally)), Infinity);
-        const step = [...steps(enemy, enemy.id === 'bro' ? 3 : 2).values()].sort((a, b) => nearest(a) - nearest(b))[0];
+        const step = [...steps(enemy, moveRange(enemy)).values()].sort((a, b) => nearest(a) - nearest(b))[0];
         if (step && nearest(step) < nearest(enemy)) attack = await move(enemy, step);
         if (!attack) attack = await animalAttack(enemy, allies);
       }
-      if (fallen === enemy) enemy.dazeTurns = 0;
+
+      finishStatusTurn(enemy);
       if (attack) notes.push(attack);
       else if (animalGuard.has(enemy.id)) {
         enemy.defending = enemy.acted = true;
@@ -960,7 +1053,7 @@
       ally.acted = false;
       ally.moved = false;
     }
-    if (!standing(selected)) selected = active(false)[0];
+    selected = active(false).find(u=>!u.dazed) || active(false)[0];
     action = 'idle';
     skillsOpen = false;
     status = notes.join(' ') || 'The animals close in.';
@@ -992,7 +1085,7 @@
     const sprite = document.createElement('img');
     sprite.className = intro && unit.id === 'bro' ? 'unit-sprite challenge' : 'unit-sprite';
     let art = unit.id === 'kyan' ? 'kyan-reference-idle' : unit.art;
-    if (unit.id === 'than' && (intro || result === 'defeat')) art = 'nga-than-startled';
+    if (unit.id === 'than' && (intro || result === 'defeat' || fallen)) art = 'nga-than-startled';
     if (unit.id === 'bro' && !intro) art = 'bro-bear-ready';
     if (unit.id === 'htoo' && unit.buffs.sidestep > turn && !unit.defending && !escaping && unit !== fallen) {
       art = 'htoo-toe-stance';
@@ -1012,7 +1105,10 @@
     const [dx, dy] = unit.heading;
     const mirrored = ['htoo','kyan','nyo'].includes(unit.id) ? (unit.enemyFacing || kyanFacingEnemy(unit)) < 0 :
       dx && (unit.enemy ? dx > 0 : dx < 0);
-    if (escaping || mirrored) sprite.classList.add('mirrored');
+    const lookAtSlip = fallen && fallen!==unit && fallen.x!==unit.x;
+    const faceLeft = lookAtSlip ? (unit.enemy ? fallen.x>unit.x : fallen.x<unit.x) : mirrored;
+    if (escaping || faceLeft) sprite.classList.add('mirrored');
+    if (unit.knockedDown && !fallen) sprite.classList.add('knocked-down');
     tile.append(sprite);
     if (unit.frenzyUntil > turn) {
       const badge = cue(unit, 'skill-caption', 'Frenzy');
@@ -1072,7 +1168,7 @@
     if (fallen) {
       const reaction = document.createElement('span');
       reaction.className = 'reaction slip-reaction';
-      reaction.textContent = fallen === unit ? '💫' : '😲!';
+      reaction.textContent = fallen === unit ? '✦' : '?';
       reaction.setAttribute('aria-hidden', 'true');
       tile.append(reaction);
     }
@@ -1143,6 +1239,7 @@
     get('unit-def').textContent = unit.def;
     const effects = Object.entries(unit.buffs).filter(([, expiry]) => expiry > turn)
       .map(([key, expiry]) => support[key].name + ' (' + (expiry - turn) + ' turns)');
+    if (unit.slipped) effects.push('Slipped · recovers next turn');
     if (unit.dazeTurns) effects.push('Dazed');
     if (unit.blindUntil > turn) effects.push('Blind');
     if (unit.frenzyUntil > turn) effects.push('Frenzy · +10% ATK and DEF · ' + (unit.frenzyUntil - turn) + ' turns');
@@ -1159,7 +1256,7 @@
     const endingLine = result && currentDialogue()[dialogueStep];
     const endingSpeaker = endingLine && endingLine[0] !== "nyo" ? units.find(unit => unit.id === endingLine[0]) : null;
     const speakerPosition = endingSpeaker ? dialoguePosition(endingSpeaker) : null;
-    const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, 3) : new Map();
+    const available = playable && action === 'move' && !selected.moved && !selected.dazeTurns ? steps(selected, moveRange(selected)) : new Map();
     for (const { tile, x, y } of tiles) {
       const victoryTile = victoryPosition?.x === x && victoryPosition.y === y;
       const endingTile = speakerPosition?.x === x && speakerPosition.y === y;
@@ -1212,7 +1309,7 @@
     get('end-turn').hidden = intro || Boolean(result);
     get('end-turn').disabled = busy;
     get('roster').replaceChildren(...active(false).map(unit =>
-      button(unit.name + (unit.dazeTurns ? ' · Dazed' : unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
+      button(unit.name + (unit.slipped ? ' · Slipped' : unit.dazeTurns ? ' · Dazed' : unit.acted ? ' ✓' : ''), () => select(unit), !playable, unit === selected)));
     renderInfo();
     const actions = get('actions');
     actions.replaceChildren();
@@ -1252,7 +1349,7 @@
   }
 
   function renderCommands(actions) {
-    const dazed = Boolean(selected.dazeTurns);
+    const dazed = Boolean(selected.dazeTurns || selected.slipped);
     const spent = dazed || selected.acted;
     actions.append(
       button('Move', () => {
@@ -1273,11 +1370,20 @@
         action = 'idle';
         render();
       }, spent || !selected.techniques.length),
+      button('Herb ×'+supplies.herbs, () => {
+        const ally = selected;
+        const amount = supplies.heal(ally);
+        if (!amount) return;
+        inspecting = null;
+        action = 'idle';
+        status = ally.name+' recovers '+amount+' HP.';
+        return duringMotion(()=>healingCues([{ally,amount}]));
+      }, spent || !supplies.herbs || selected.hp>=selected.maxHp),
       button('Def', () => {
         inspecting = null;
         action = 'idle';
         if (selected.id === 'kyan') selected.enemyFacing = kyanFacingEnemy(selected);
-        selected.defending = selected.acted = true;
+        if (!supplies.defend(selected)) return;
         status = selected.name + ' takes a defensive stance.';
         render();
       }, spent)
